@@ -16,10 +16,10 @@ export const useNotificationsStore = defineStore("notifications", () => {
     loading.value = true;
     try {
       const result = await notificationsApi.list(1);
-      items.value = result.data;
-      unread.value = result.meta.unread;
-      page.value = 1;
-      lastPage.value = result.meta.last_page;
+      items.value = result.items;
+      unread.value = result.unread;
+      page.value = result.page;
+      lastPage.value = result.lastPage;
     } finally {
       loading.value = false;
     }
@@ -28,8 +28,9 @@ export const useNotificationsStore = defineStore("notifications", () => {
   async function loadMore(): Promise<void> {
     if (page.value >= lastPage.value) return;
     const result = await notificationsApi.list(page.value + 1);
-    items.value.push(...result.data);
-    page.value += 1;
+    items.value.push(...result.items);
+    page.value = result.page;
+    lastPage.value = result.lastPage;
   }
 
   async function markRead(notification: AppNotification): Promise<void> {

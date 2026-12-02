@@ -12,3 +12,6 @@ ios/App/Pods
 android/app/google-services.json
 *.keystore
 *.jks
+
+# Claude Code local settings
+.claude/settings.local.json

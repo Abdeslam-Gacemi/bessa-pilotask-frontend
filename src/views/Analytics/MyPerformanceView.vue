@@ -88,7 +88,7 @@ onMounted(load);
     </div>
 
     <div v-if="loading && !report" class="grid grid-cols-2 gap-4 lg:grid-cols-4"><PtSkeleton v-for="i in 8" :key="i" class="h-32" /></div>
-    <PtEmpty v-else-if="!report || !report.totals.total" :icon="Analytics01Icon" :title="$t('myPerformance.noData')" class="transition-opacity" :class="loading && 'opacity-45'" />
+    <PtEmpty v-else-if="!report || !report.totals?.total" :icon="Analytics01Icon" :title="$t('myPerformance.noData')" class="transition-opacity" :class="loading && 'opacity-45'" />
 
     <div v-else class="flex flex-col gap-6 transition-opacity duration-200" :class="loading && 'pointer-events-none opacity-45'" :aria-busy="loading">
       <div class="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">

@@ -10,6 +10,8 @@ declare module "vue-router" {
     workspace?: boolean;
     decider?: boolean;
     title?: string;
+    // Full-bleed screens (e.g. the Kanban board) drop the content max-width.
+    fluid?: boolean;
   }
 }
 
@@ -22,7 +24,7 @@ const routes: RouteRecordRaw[] = [
       { path: "", name: "home", component: () => import("@/views/Home/DashboardView.vue"), meta: { title: "nav.home" } },
       { path: "projects", name: "projects", component: () => import("@/views/Project/ProjectsView.vue"), meta: { title: "nav.projects" } },
       { path: "projects/:id(\\d+)", name: "project", component: () => import("@/views/Project/ProjectView.vue"), props: (r) => ({ id: Number(r.params.id) }) },
-      { path: "boards/:id(\\d+)", name: "board", component: () => import("@/views/Board/BoardView.vue"), props: (r) => ({ id: Number(r.params.id) }) },
+      { path: "boards/:id(\\d+)", name: "board", component: () => import("@/views/Board/BoardView.vue"), props: (r) => ({ id: Number(r.params.id) }), meta: { fluid: true } },
       { path: "tasks/:id(\\d+)", name: "task", component: () => import("@/views/Task/TaskView.vue"), props: (r) => ({ id: Number(r.params.id) }) },
       { path: "my-tasks", name: "my-tasks", component: () => import("@/views/Task/MyTasksView.vue"), meta: { title: "nav.myTasks" } },
       { path: "calendar", name: "calendar", component: () => import("@/views/Calendar/CalendarView.vue"), meta: { title: "nav.calendar" } },

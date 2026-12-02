@@ -24,7 +24,18 @@ import type {
   Attachment,
 } from "@/types/models";
 
-const data = <T>(promise: Promise<{ data: T }>) => promise.then((response) => response.data);
+/**
+ * Unwraps the Odoo `{ data: … }` resource envelope on single-resource and
+ * non-paginated collection responses, while leaving paginated bodies
+ * (`{ data, links, meta }`) and bare bodies (`{ token, user }`, `{ count }`,
+ * `/meta`, …) untouched — those callers read the wrapper or the body as-is.
+ */
+const unwrap = (body: unknown): unknown =>
+  body !== null && typeof body === "object" && "data" in body && !("meta" in body) && !("links" in body)
+    ? (body as { data: unknown }).data
+    : body;
+
+const data = <T>(promise: Promise<{ data: T }>) => promise.then((response) => unwrap(response.data) as T);
 
 /** Optional per-call settings; `signal` lets a view abort the request (see useRequest). */
 export interface CallOptions {
@@ -82,8 +93,44 @@ export const uploadsApi = {
   },
 };
 
+/** Raw `/meta` shape from the Odoo backend; field names differ from `Meta`. */
+interface MetaResponse {
+  colors: Meta["colors"];
+  icons: Meta["table_icons"];
+  priorities: Meta["priorities"];
+  categories: Meta["status_categories"];
+  roles: Meta["roles"];
+  topics: Meta["notification_topics"];
+  locales: Meta["locales"];
+  deadline_hours: Meta["deadline_warning_hours"];
+  access: Meta["access"];
+  upload?: Meta["uploads"];
+}
+
+/** True only when the server's upload block carries the `images`/`files` rule shape. */
+function isUploadRules(u: Meta["uploads"]): u is NonNullable<Meta["uploads"]> {
+  return !!u && Array.isArray(u.images?.extensions) && Array.isArray(u.files?.extensions);
+}
+
 export const metaApi = {
-  get: (o: CallOptions = {}) => data(http.get<Meta>("/meta", o)),
+  /** Reference lists; maps the Odoo field names onto our `Meta` shape. */
+  get: async (o: CallOptions = {}): Promise<Meta> => {
+    const m = await data<MetaResponse>(http.get<MetaResponse>("/meta", o));
+    return {
+      colors: m.colors,
+      table_icons: m.icons,
+      priorities: m.priorities,
+      status_categories: m.categories,
+      roles: m.roles,
+      notification_topics: m.topics,
+      locales: m.locales,
+      deadline_warning_hours: m.deadline_hours,
+      access: m.access,
+      // Only pass the server rules through when well-formed; otherwise the
+      // upload composable falls back to DEFAULT_UPLOAD_RULES instead of crashing.
+      uploads: isUploadRules(m.upload) ? m.upload : undefined,
+    };
+  },
 };
 
 export const usersApi = {
@@ -262,9 +309,37 @@ export const observerRequestsApi = {
   reject: (id: number, message: string) => data(http.post<ObserverRequest>(`/observer-requests/${id}/reject`, { message })),
 };
 
+/** Normalised inbox page: the store reads these fields directly. */
+export interface NotificationPage {
+  items: AppNotification[];
+  unread: number;
+  page: number;
+  lastPage: number;
+}
+
 export const notificationsApi = {
-  list: (page = 1, unread = false) =>
-    data(http.get<Paginated<AppNotification> & { meta: { unread: number; last_page: number } }>("/notifications", { params: { page, unread: unread ? 1 : 0 } })),
+  /**
+   * Reads the inbox straight off the HTTP body (not through `data()`), so it
+   * tolerates either a `{ data, meta }` envelope or a bare array, and the Odoo
+   * `meta.unread_count` field name.
+   */
+  list: (page = 1, unread = false): Promise<NotificationPage> =>
+    http
+      .get<{ data?: AppNotification[]; meta?: { unread?: number; unread_count?: number; current_page?: number; last_page?: number } } | AppNotification[]>(
+        "/notifications",
+        { params: { page, unread: unread ? 1 : 0 } },
+      )
+      .then((response) => {
+        const body = response.data;
+        const items = Array.isArray(body) ? body : (body.data ?? []);
+        const meta = Array.isArray(body) ? undefined : body.meta;
+        return {
+          items,
+          unread: meta?.unread_count ?? meta?.unread ?? items.filter((n) => !n.read_at).length,
+          page: meta?.current_page ?? page,
+          lastPage: meta?.last_page ?? 1,
+        };
+      }),
   read: (id: string) => http.post(`/notifications/${id}/read`),
   readAll: () => http.post("/notifications/read-all"),
   /** Sends the signed-in person a test alert on every channel (inbox, e-mail, push). */

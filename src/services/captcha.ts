@@ -65,8 +65,17 @@ async function solve(salt: string, difficulty: number): Promise<string> {
   }
 }
 
-/** Gets a fresh challenge and solves it. Resolves to an empty proof when the server has the captcha off. */
+/**
+ * Whether the invisible login challenge runs. Off by default; set
+ * `VITE_LOGIN_CHALLENGE=true` to turn it on. When off, `prepareProof` resolves
+ * to an empty proof without ever calling the server, so no `/auth/challenge`
+ * request is made.
+ */
+export const LOGIN_CHALLENGE_ENABLED = import.meta.env.VITE_LOGIN_CHALLENGE === "true";
+
+/** Gets a fresh challenge and solves it. Resolves to an empty proof when the challenge is off or the server has the captcha off. */
 export async function prepareProof(): Promise<CaptchaProof> {
+  if (!LOGIN_CHALLENGE_ENABLED) return {};
   const challenge = await authApi.challenge();
   if (!challenge.token || !challenge.salt) return {};
   return { captcha_token: challenge.token, captcha_nonce: await solve(challenge.salt, challenge.difficulty) };
