@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useLocalStorage } from "@vueuse/core";
 import { useI18n } from "vue-i18n";
@@ -66,6 +66,11 @@ watch(() => prefs.theme, (theme) => void saveSoon({ theme }));
 watch(() => prefs.locale, (locale) => void saveSoon({ locale }));
 const router = useRouter();
 const route = useRoute();
+
+// Full-bleed screens (the board) drop the content max-width. The flag flips in
+// the route transition's before-enter (while no page is on screen), not the
+// instant the route changes, so the width never snaps under the outgoing page.
+const fluid = ref(Boolean(route.meta.fluid));
 
 // Sidebar folding, remembered on this device.
 const sidebar = useLocalStorage("pt.sidebar", { projectsCollapsed: false, foldedProjects: [] as number[] }, { mergeDefaults: true });
@@ -179,6 +184,13 @@ function onSaved(task: Task): void {
 function resetScroll(): void {
   const el = document.getElementById("pt-content-scroll");
   if (el) el.scrollTop = 0;
+}
+
+/** Runs between the old page leaving and the new one entering (out-in): the safe
+ * point to switch the content width and reset scroll, so neither is visible. */
+function onBeforeEnter(): void {
+  fluid.value = Boolean(route.meta.fluid);
+  resetScroll();
 }
 
 // A new screen starts at the top, but only once the old one has faded out (the
@@ -308,10 +320,10 @@ router.afterEach((to, from) => {
       <!-- Bottom padding keeps the last item clear of the floating bottom bar on phones. -->
       <main
         class="mx-auto w-full px-4 pt-2 pb-[calc(9rem+env(safe-area-inset-bottom))] md:px-8 md:pt-8 md:pb-12"
-        :class="route.meta.fluid ? 'max-w-none' : 'max-w-7xl'"
+        :class="fluid ? 'max-w-none' : 'max-w-7xl'"
       >
         <RouterView v-slot="{ Component }">
-          <Transition name="pt-fade" mode="out-in" @before-enter="resetScroll">
+          <Transition name="pt-fade" mode="out-in" @before-enter="onBeforeEnter">
             <component :is="Component" />
           </Transition>
         </RouterView>
