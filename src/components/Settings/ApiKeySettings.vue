@@ -107,9 +107,17 @@ async function revoke(key: ApiKey): Promise<void> {
   }
 }
 
+/** Prefer the backend's `active` flag; fall back to the expiry date when it isn't sent. */
+function isActive(key: ApiKey): boolean {
+  if (key.revoked_at) return false;
+  if (typeof key.active === "boolean") return key.active;
+  if (key.expires_at) return new Date(key.expires_at).getTime() > Date.now();
+  return true;
+}
+
 function state(key: ApiKey): { label: string; tone: string } {
   if (key.revoked_at) return { label: t("apiKeys.stateRevoked"), tone: "bg-danger-soft text-danger" };
-  if (!key.active) return { label: t("apiKeys.stateExpired"), tone: "bg-warning-soft text-warning" };
+  if (!isActive(key)) return { label: t("apiKeys.stateExpired"), tone: "bg-warning-soft text-warning" };
   return { label: t("apiKeys.stateActive"), tone: "bg-success-soft text-success" };
 }
 </script>

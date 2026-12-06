@@ -180,7 +180,8 @@ export interface ApiKey {
   last_used_at: string | null;
   expires_at: string | null;
   revoked_at: string | null;
-  active: boolean;
+  /** Backend-computed; absent on some backends, so the UI derives it from expiry/revocation. */
+  active?: boolean;
   created_at: string;
   /** Plaintext token, present only in the create response. */
   token?: string;

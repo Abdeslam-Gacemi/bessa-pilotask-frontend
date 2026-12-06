@@ -295,7 +295,11 @@ export const appApi = {
 
 export const apiKeysApi = {
   list: (o: CallOptions = {}) => data(http.get<ApiKey[]>("/api-keys", o)),
-  create: (payload: { name: string; abilities: ApiAbility[]; expires_at?: string | null }) => data(http.post<ApiKey>("/api-keys", payload)),
+  create: async (payload: { name: string; abilities: ApiAbility[]; expires_at?: string | null }) => {
+    // The plaintext is returned once. Laravel named it `token`, Odoo names it `key`; accept either.
+    const res = await data(http.post<ApiKey & { key?: string }>("/api-keys", payload));
+    return { ...res, token: res.token ?? res.key };
+  },
   revoke: (id: number) => http.delete(`/api-keys/${id}`),
 };
 
