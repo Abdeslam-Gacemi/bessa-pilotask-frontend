@@ -19,7 +19,13 @@ export const useMetaStore = defineStore("meta", () => {
     labels.value = await labelsApi.list();
   }
 
-  const palette = (): string[] => Object.values(meta.value?.colors ?? {});
+  // Fallback swatches used when the backend's /meta omits `colors` (so color
+  // pickers are never empty and project/table/task creation isn't blocked).
+  const DEFAULT_PALETTE = ["#326899", "#2F7FD0", "#22A06B", "#E8962E", "#D1495B", "#8B6CF0", "#0EA5A4", "#53AEFF", "#64748B", "#A8A29E"];
+  const palette = (): string[] => {
+    const fromMeta = Object.values(meta.value?.colors ?? {});
+    return fromMeta.length ? fromMeta : DEFAULT_PALETTE;
+  };
 
   /** Drop everything (called on sign-out). */
   function reset(): void {

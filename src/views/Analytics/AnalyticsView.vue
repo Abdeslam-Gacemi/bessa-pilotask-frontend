@@ -193,7 +193,7 @@ onMounted(async () => {
           class="shrink-0"
           :options="(['global', 'project', 'board', 'user'] as const).map((s) => ({ value: s, label: $t(`analytics.scope.${s}`) }))"
         />
-        <StatsPeriodPicker class="shrink-0 lg:ms-auto" @change="range = $event" />
+        <StatsPeriodPicker class="w-full min-w-0 lg:w-auto lg:ms-auto" @change="range = $event" />
       </div>
       <div v-if="pickEntity || scope !== 'global'" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <select v-if="pickEntity" v-model="entityId" class="pt-field min-w-0 rounded-full py-2" :aria-label="$t('entities.entity')">
