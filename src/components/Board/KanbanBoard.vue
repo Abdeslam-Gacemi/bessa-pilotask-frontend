@@ -15,7 +15,7 @@ import type { Status, Task } from "@/types/models";
  * persists it.
  */
 const props = withDefaults(
-  defineProps<{ columns: { status: Status; tasks: Task[] }[]; canCreate: boolean; canDrag: (task: Task) => boolean; boardId?: number; reorder?: boolean }>(),
+  defineProps<{ columns: { status: Status; tasks: Task[] }[]; canCreate: boolean; canDrag: (task: Task) => boolean; boardId?: number; reorder?: boolean; selectMode?: boolean; selectedIds?: number[] }>(),
   { reorder: true },
 );
 
@@ -27,6 +27,7 @@ function toggleFold(statusId: number): void {
 }
 const emit = defineEmits<{
   open: [task: Task];
+  select: [task: Task];
   move: [payload: { task: Task; statusId: number; index: number; ordered: Task[] }];
   create: [status: Status];
 }>();
@@ -280,8 +281,11 @@ onUnmounted(() => {
           :key="task.id"
           v-stagger="index"
           :task="task"
+          :select-mode="selectMode"
+          :selected="selectedIds?.includes(task.id)"
           :class="!canDrag(task) && 'pt-no-drag'"
           @open="$emit('open', $event)"
+          @select="$emit('select', $event)"
         />
       </VueDraggable>
 

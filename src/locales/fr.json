@@ -1,4 +1,8 @@
 {
+  "bulk": {
+    "select": "Sélectionner",
+    "selected": "{n} sélectionnée | {n} sélectionnées"
+  },
   "moveCopy": {
     "moveTask": "Déplacer la tâche",
     "copyTask": "Copier la tâche",

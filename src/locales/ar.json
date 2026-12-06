@@ -1,4 +1,8 @@
 {
+  "bulk": {
+    "select": "تحديد",
+    "selected": "{n} محددة | {n} محددة"
+  },
   "moveCopy": {
     "moveTask": "نقل المهمة",
     "copyTask": "نسخ المهمة",

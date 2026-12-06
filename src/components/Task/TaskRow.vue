@@ -12,8 +12,8 @@ import { isClosed, taskAccent, taskProgress } from "@/domain/tasks";
 import type { Task } from "@/types/models";
 
 /** One line of a task list, with a done checkbox (for people allowed to move it). */
-const props = defineProps<{ task: Task; showBoard?: boolean; dense?: boolean }>();
-defineEmits<{ open: [task: Task]; toggle: [task: Task] }>();
+const props = defineProps<{ task: Task; showBoard?: boolean; dense?: boolean; selectMode?: boolean; selected?: boolean }>();
+defineEmits<{ open: [task: Task]; toggle: [task: Task]; select: [task: Task] }>();
 
 const done = computed(() => props.task.status?.category === "done");
 const closed = computed(() => isClosed(props.task.status?.category));
@@ -24,10 +24,23 @@ const busy = computed(() => isTaskBusy(props.task.id));
 <template>
   <div
     class="group flex items-center gap-3 rounded-2xl px-3 transition hover:bg-surface-2"
-    :class="[dense ? 'py-2' : 'py-3', busy && 'opacity-70']"
+    :class="[dense ? 'py-2' : 'py-3', busy && 'opacity-70', selected && 'bg-surface-2 ring-2 ring-ink']"
     :aria-busy="busy"
   >
+    <!-- While picking tasks for a bulk action, the leading control selects the row; otherwise it marks it done. -->
     <button
+      v-if="selectMode"
+      type="button"
+      class="grid size-6 shrink-0 place-items-center rounded-full border-2 transition"
+      :class="selected ? 'border-ink bg-ink text-on-ink' : 'border-line text-transparent hover:border-ink'"
+      :aria-label="$t('bulk.select')"
+      :aria-pressed="selected"
+      @click.stop="$emit('select', task)"
+    >
+      <PtIcon :icon="Tick02Icon" :size="13" :stroke="3" />
+    </button>
+    <button
+      v-else
       type="button"
       class="grid size-6 shrink-0 place-items-center rounded-full border-2 transition"
       :class="
@@ -45,7 +58,7 @@ const busy = computed(() => isTaskBusy(props.task.id));
       <PtIcon v-if="busy" :icon="Loading03Icon" :size="13" class="animate-spin" />
       <PtIcon v-else :icon="Tick02Icon" :size="13" :stroke="3" />
     </button>
-    <button type="button" class="min-w-0 flex-1 text-start" @click="$emit('open', task)">
+    <button type="button" class="min-w-0 flex-1 text-start" @click="selectMode ? $emit('select', task) : $emit('open', task)">
       <p class="truncate text-sm font-semibold" :class="closed && 'text-muted'">{{ task.title }}</p>
       <p class="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted">
         <span v-if="showBoard && task.board" class="inline-flex items-center gap-1">

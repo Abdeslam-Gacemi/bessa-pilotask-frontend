@@ -8,6 +8,7 @@ import {
   Analytics01Icon,
   Archive01Icon,
   ArrowRight02Icon,
+  Cancel01Icon,
   ClipboardIcon,
   Copy01Icon,
   KanbanIcon,
@@ -17,6 +18,7 @@ import {
   Search01Icon,
   Settings02Icon,
   TimelineIcon,
+  Tick02Icon,
   Clock01Icon,
 } from "@hugeicons/core-free-icons";
 import PtButton from "@/components/ui/PtButton.vue";
@@ -134,7 +136,30 @@ function reloadTasks(): Promise<void> {
   return load(showArchived.value ? { archived: 1 } : {});
 }
 
-const canDrag = (task: Task) => Boolean(task.can?.move) && !isTaskBusy(task.id);
+const canDrag = (task: Task) => !selectMode.value && Boolean(task.can?.move) && !isTaskBusy(task.id);
+
+// ─── Bulk selection: pick several tasks, then move/copy them to one table ──
+const selectMode = ref(false);
+const selected = ref<number[]>([]);
+const bulkSheet = ref(false);
+const bulkMode = ref<"move" | "copy">("move");
+function toggleSelect(): void {
+  selectMode.value = !selectMode.value;
+  if (!selectMode.value) selected.value = [];
+  menu.value = false;
+}
+function onSelect(task: Task): void {
+  selected.value = selected.value.includes(task.id) ? selected.value.filter((i) => i !== task.id) : [...selected.value, task.id];
+}
+function openBulk(mode: "move" | "copy"): void {
+  bulkMode.value = mode;
+  bulkSheet.value = true;
+}
+function endBulk(): void {
+  selected.value = [];
+  selectMode.value = false;
+  void reloadTasks();
+}
 // Reordering inside a column sets the manual order: only when the board shows all of it, unsorted.
 // With a filter or another order, cards still move between columns (status change).
 const canReorder = computed(() => !filtering.value && !ordered.value);
@@ -239,6 +264,7 @@ onMounted(loadBoard);
         <PtMenuItem :icon="PencilEdit02Icon" @click="(editingBoard = true), (menu = false)">{{ $t("boards.edit") }}</PtMenuItem>
         <PtMenuItem v-if="canRun" :icon="Copy01Icon" @click="openBoardMoveCopy('copy')">{{ $t("moveCopy.copyTable") }}</PtMenuItem>
         <PtMenuItem v-if="canRun" :icon="ArrowRight02Icon" @click="openBoardMoveCopy('move')">{{ $t("moveCopy.moveTable") }}</PtMenuItem>
+        <PtMenuItem v-if="canRun" :icon="Tick02Icon" @click="toggleSelect">{{ $t("bulk.select") }}</PtMenuItem>
         <PtMenuItem :icon="Archive01Icon" @click="(showArchived = !showArchived), (menu = false)">
           {{ showArchived ? $t("boards.hideArchivedTasks") : $t("boards.showArchivedTasks") }}
         </PtMenuItem>
@@ -308,11 +334,22 @@ onMounted(loadBoard);
         :can-drag="canDrag"
         :board-id="board.id"
         :reorder="canReorder"
+        :select-mode="selectMode"
+        :selected-ids="selected"
         @open="taskUi.openTask($event.id)"
+        @select="onSelect"
         @move="onMove"
         @create="(status) => taskUi.createTask({ board, statusId: status.id })"
       />
-      <TaskListView v-else-if="view === 'list'" :columns="filteredColumns" @open="taskUi.openTask($event.id)" @toggle="toggle" />
+      <TaskListView
+        v-else-if="view === 'list'"
+        :columns="filteredColumns"
+        :select-mode="selectMode"
+        :selected-ids="selected"
+        @open="taskUi.openTask($event.id)"
+        @toggle="toggle"
+        @select="onSelect"
+      />
       <TimelineView v-else :tasks="filteredTasks" @open="taskUi.openTask($event.id)" />
     </template>
 
@@ -320,6 +357,43 @@ onMounted(loadBoard);
     <TaskFilterSheet v-model="showFilters" :filters="filters" :users="people" :hide-people="!seesTeam" :labels="meta.labels" :results="filteredTasks.length" @reset="resetFilters" />
     <BoardFormSheet v-model="editingBoard" :project-id="board.project_id" :board="board" @saved="onBoardSaved" />
     <MoveCopySheet v-model="boardMoveCopySheet" kind="board" :mode="boardMoveCopyMode" :id="board.id" :name="board.name" @done="onBoardMoveCopy" />
+    <MoveCopySheet v-model="bulkSheet" kind="task" :mode="bulkMode" :ids="selected" @bulk="endBulk" />
+
+    <!-- Bulk action bar: appears while tasks are selected. -->
+    <Transition enter-from-class="translate-y-4 opacity-0" enter-active-class="transition duration-200 ease-(--ease-spring)">
+      <div v-if="selectMode && selected.length" class="fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-3 md:bottom-4">
+        <div class="flex max-w-full items-center gap-1 rounded-full border border-line bg-surface p-1.5 shadow-float sm:gap-1.5">
+          <span class="shrink-0 ps-2 pe-1 text-sm font-bold tabular-nums">
+            <span class="sm:hidden">{{ selected.length }}</span>
+            <span class="hidden sm:inline">{{ $t("bulk.selected", selected.length) }}</span>
+          </span>
+          <button
+            type="button"
+            class="flex h-9 shrink-0 items-center gap-2 rounded-full border border-line bg-surface px-2.5 text-xs font-semibold text-fg transition hover:bg-surface-2 sm:px-3.5"
+            :aria-label="$t('moveCopy.copy')"
+            @click="openBulk('copy')"
+          >
+            <PtIcon :icon="Copy01Icon" :size="18" /><span class="hidden sm:inline">{{ $t("moveCopy.copy") }}</span>
+          </button>
+          <button
+            type="button"
+            class="flex h-9 shrink-0 items-center gap-2 rounded-full border border-line bg-surface px-2.5 text-xs font-semibold text-fg transition hover:bg-surface-2 sm:px-3.5"
+            :aria-label="$t('moveCopy.move')"
+            @click="openBulk('move')"
+          >
+            <PtIcon :icon="ArrowRight02Icon" :size="18" /><span class="hidden sm:inline">{{ $t("moveCopy.move") }}</span>
+          </button>
+          <button
+            type="button"
+            class="flex h-9 shrink-0 items-center justify-center gap-2 rounded-full px-0 text-muted transition hover:bg-surface-3 max-sm:w-9 sm:px-3.5"
+            :aria-label="$t('common.cancel')"
+            @click="toggleSelect"
+          >
+            <PtIcon :icon="Cancel01Icon" :size="18" class="sm:hidden" /><span class="hidden text-xs font-semibold sm:inline">{{ $t("common.cancel") }}</span>
+          </button>
+        </div>
+      </div>
+    </Transition>
     <StatusManagerSheet v-model="managingStatuses" :board="board" @changed="onStatusesChanged" />
     <PtSheet v-model="showHistory" side="end" :title="$t('boards.activity')" width="34rem">
       <ActivityFeed v-if="showHistory" :loader="historyLoader" />

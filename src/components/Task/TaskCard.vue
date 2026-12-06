@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { Comment01Icon, Loading03Icon } from "@hugeicons/core-free-icons";
+import { Comment01Icon, Loading03Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { isTaskBusy } from "@/composables/useTaskBusy";
 import PtAvatarStack from "@/components/ui/PtAvatarStack.vue";
 import PtIcon from "@/components/ui/PtIcon.vue";
@@ -11,8 +11,8 @@ import { isClosed, taskAccent, taskProgress } from "@/domain/tasks";
 import type { Task } from "@/types/models";
 
 /** The task card of the kanban board. */
-const props = defineProps<{ task: Task; showBoard?: boolean }>();
-defineEmits<{ open: [task: Task] }>();
+const props = defineProps<{ task: Task; showBoard?: boolean; selectMode?: boolean; selected?: boolean }>();
+defineEmits<{ open: [task: Task]; select: [task: Task] }>();
 
 const closed = computed(() => isClosed(props.task.status?.category));
 const progress = computed(() => taskProgress(props.task));
@@ -21,14 +21,26 @@ const busy = computed(() => isTaskBusy(props.task.id));
 
 <template>
   <article
-    class="pt-task-card group relative cursor-grab overflow-hidden rounded-2xl border border-line bg-surface p-3.5 shadow-soft transition-shadow duration-200 select-none [-webkit-touch-callout:none] hover:shadow-float active:cursor-grabbing"
-    :class="busy && 'pt-card-busy'"
+    class="pt-task-card group relative overflow-hidden rounded-2xl border bg-surface p-3.5 shadow-soft transition-shadow duration-200 select-none [-webkit-touch-callout:none] hover:shadow-float"
+    :class="[
+      busy && 'pt-card-busy',
+      selectMode ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing',
+      selected ? 'border-ink ring-2 ring-ink' : 'border-line',
+    ]"
     :aria-busy="busy"
     tabindex="0"
-    @click="$emit('open', task)"
-    @keydown.enter="$emit('open', task)"
+    @click="selectMode ? $emit('select', task) : $emit('open', task)"
+    @keydown.enter="selectMode ? $emit('select', task) : $emit('open', task)"
   >
     <span class="absolute inset-y-3 start-0 w-1 rounded-e-full" :style="{ background: taskAccent(task) }" />
+    <!-- Selection tick, shown only while picking tasks for a bulk move/copy. -->
+    <span
+      v-if="selectMode"
+      class="absolute end-2.5 top-2.5 z-10 grid size-6 place-items-center rounded-full border-2 transition"
+      :class="selected ? 'border-ink bg-ink text-on-ink' : 'border-line bg-surface text-transparent'"
+    >
+      <PtIcon :icon="Tick02Icon" :size="13" :stroke="3" />
+    </span>
     <!-- Saving a status change: a running bar on top and a small spinner; the card stays readable. -->
     <template v-if="busy">
       <span class="pt-bar-loading absolute inset-x-0 top-0 h-0.5" />

@@ -7,8 +7,8 @@ import TaskRow from "@/components/Task/TaskRow.vue";
 import type { Status, Task } from "@/types/models";
 
 /** Tasks grouped by status, collapsible, with a done checkbox per row. */
-defineProps<{ columns: { status: Status; tasks: Task[] }[] }>();
-defineEmits<{ open: [task: Task]; toggle: [task: Task] }>();
+defineProps<{ columns: { status: Status; tasks: Task[] }[]; selectMode?: boolean; selectedIds?: number[] }>();
+defineEmits<{ open: [task: Task]; toggle: [task: Task]; select: [task: Task] }>();
 
 const collapsed = ref<Set<number>>(new Set());
 function flip(id: number): void {
@@ -34,7 +34,17 @@ function flip(id: number): void {
         <span class="rounded-full bg-surface-3 px-2 py-0.5 text-xs font-bold text-muted">{{ column.tasks.length }}</span>
       </button>
       <div v-show="!collapsed.has(column.status.id)" class="divide-y divide-line/60">
-        <TaskRow v-for="(task, i) in column.tasks" :key="task.id" v-stagger="i" :task="task" @open="$emit('open', $event)" @toggle="$emit('toggle', $event)" />
+        <TaskRow
+          v-for="(task, i) in column.tasks"
+          :key="task.id"
+          v-stagger="i"
+          :task="task"
+          :select-mode="selectMode"
+          :selected="selectedIds?.includes(task.id)"
+          @open="$emit('open', $event)"
+          @toggle="$emit('toggle', $event)"
+          @select="$emit('select', $event)"
+        />
         <p v-if="!column.tasks.length" class="px-4 py-3 text-sm text-subtle">{{ $t("tasks.empty") }}</p>
       </div>
     </section>

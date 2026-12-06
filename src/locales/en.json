@@ -1,4 +1,8 @@
 {
+  "bulk": {
+    "select": "Select",
+    "selected": "{n} selected | {n} selected"
+  },
   "moveCopy": {
     "moveTask": "Move task",
     "copyTask": "Copy task",
