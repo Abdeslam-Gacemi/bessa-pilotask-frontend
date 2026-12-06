@@ -5,8 +5,10 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import {
   Archive01Icon,
+  ArrowRight02Icon,
   BadgePercentIcon,
   Calendar03Icon,
+  Copy01Icon,
   Flag02Icon,
   PencilEdit02Icon,
   Tag01Icon,
@@ -27,6 +29,7 @@ import CommentThread from "./CommentThread.vue";
 import PriorityChip from "../PriorityChip.vue";
 import TaskProgress from "../TaskProgress.vue";
 import TaskFormSheet from "../TaskFormSheet.vue";
+import MoveCopySheet from "@/components/MoveCopy/MoveCopySheet.vue";
 import { tasksApi } from "@/api/endpoints";
 import { useApiError } from "@/composables/useApiError";
 import { useConfirm } from "@/composables/useConfirm";
@@ -34,12 +37,25 @@ import { useDates } from "@/composables/useDates";
 import { useRequest } from "@/composables/useRequest";
 import { useToast } from "@/composables/useToast";
 import { taskAccent } from "@/domain/tasks";
-import type { Task, User } from "@/types/models";
+import type { Board, Task, User } from "@/types/models";
 
 /** Task details: fields, status, comments and history. Opening it is logged as a view. */
 const props = defineProps<{ taskId: number | null }>();
 const open = defineModel<boolean>({ required: true });
 const emit = defineEmits<{ updated: [task: Task]; deleted: [id: number] }>();
+
+// Move / copy this task to another table.
+const moveCopySheet = ref(false);
+const moveCopyMode = ref<"move" | "copy">("move");
+function openMoveCopy(mode: "move" | "copy"): void {
+  moveCopyMode.value = mode;
+  moveCopySheet.value = true;
+}
+function onMoveCopy(result: Task | Board): void {
+  emit("updated", result as Task);
+  // A moved task has left this board; close the drawer.
+  if (moveCopyMode.value === "move") open.value = false;
+}
 
 const { t } = useI18n();
 const { fmt, dueLabel } = useDates();
@@ -164,6 +180,8 @@ async function archive(): Promise<void> {
         </span>
       </div>
       <PtIconButton v-if="task?.can?.update" :icon="PencilEdit02Icon" :label="$t('common.edit')" @click="editing = true" />
+      <PtIconButton v-if="task?.can?.update" :icon="Copy01Icon" :label="$t('moveCopy.copyTask')" @click="openMoveCopy('copy')" />
+      <PtIconButton v-if="task?.can?.update" :icon="ArrowRight02Icon" :label="$t('moveCopy.moveTask')" @click="openMoveCopy('move')" />
       <PtIconButton
         v-if="task?.can?.delete"
         :icon="Archive01Icon"
@@ -289,5 +307,6 @@ async function archive(): Promise<void> {
     </article>
 
     <TaskFormSheet v-if="task" v-model="editing" :task="task" :board="task.board ?? null" @saved="onSaved" />
+    <MoveCopySheet v-if="task" v-model="moveCopySheet" kind="task" :mode="moveCopyMode" :id="task.id" :name="task.title" @done="onMoveCopy" />
   </PtSheet>
 </template>

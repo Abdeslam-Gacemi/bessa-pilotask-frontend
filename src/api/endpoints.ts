@@ -182,6 +182,11 @@ export const boardsApi = {
     data(http.patch<Status>(`/statuses/${id}`, payload)),
   reorderStatuses: (boardId: number, ids: number[]) => data(http.put<Status[]>(`/boards/${boardId}/statuses/order`, { ids })),
   removeStatus: (id: number, moveTo?: number) => http.delete(`/statuses/${id}`, { params: { move_to: moveTo } }),
+  /** Move a table to another project. */
+  transfer: (id: number, projectId: number) => data(http.post<Board>(`/boards/${id}/transfer`, { project_id: projectId })),
+  /** Duplicate a table into a project, optionally with its tasks. */
+  copy: (id: number, payload: { project_id: number; name?: string; tasks?: boolean; dates?: boolean; assignees?: boolean; observers?: boolean }) =>
+    data(http.post<Board>(`/boards/${id}/copy`, payload)),
   activity: (id: number, params: ActivityQuery = {}, o: CallOptions = {}) => data(http.get<Paginated<ActivityLog>>(`/boards/${id}/activity`, { params, ...o })),
 };
 
@@ -196,6 +201,16 @@ export const tasksApi = {
   setProgress: (id: number, progress: number | null) => data(http.patch<Task>(`/tasks/${id}`, { progress }, { ptBackground: true } as never)),
   move: (id: number, statusId: number, position?: number) =>
     data(http.post<Task>(`/tasks/${id}/move`, { status_id: statusId, position })),
+  /** Move a task to another table. */
+  transfer: (id: number, boardId: number) => data(http.post<Task>(`/tasks/${id}/transfer`, { board_id: boardId })),
+  /** Duplicate a task into a table, with optional dates/labels/assignees/observers. */
+  copy: (id: number, payload: { board_id: number; title?: string; dates?: boolean; labels?: boolean; assignees?: boolean; observers?: boolean }) =>
+    data(http.post<Task>(`/tasks/${id}/copy`, payload)),
+  /** Move several tasks to one table. */
+  bulkTransfer: (taskIds: number[], boardId: number) => data(http.post<{ count: number }>("/tasks/bulk/transfer", { task_ids: taskIds, board_id: boardId })),
+  /** Copy several tasks into one table (each title gets the prefix). */
+  bulkCopy: (taskIds: number[], payload: { board_id: number; prefix?: string; dates?: boolean; labels?: boolean; assignees?: boolean; observers?: boolean }) =>
+    data(http.post<{ count: number }>("/tasks/bulk/copy", { task_ids: taskIds, ...payload })),
   remove: (id: number) => http.delete(`/tasks/${id}`),
   activity: (id: number, params: ActivityQuery = {}, o: CallOptions = {}) => data(http.get<Paginated<ActivityLog>>(`/tasks/${id}/activity`, { params, ...o })),
   /** Who may read this task (read-only), whatever their other access. */

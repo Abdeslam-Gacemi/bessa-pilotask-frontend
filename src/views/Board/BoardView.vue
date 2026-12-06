@@ -7,7 +7,9 @@ import {
   Add01Icon,
   Analytics01Icon,
   Archive01Icon,
+  ArrowRight02Icon,
   ClipboardIcon,
+  Copy01Icon,
   KanbanIcon,
   LeftToRightListBulletIcon,
   MoreHorizontalIcon,
@@ -32,6 +34,7 @@ import StatusManagerSheet from "@/components/Board/StatusManagerSheet.vue";
 import TaskListView from "@/components/Board/TaskListView.vue";
 import TimelineView from "@/components/Board/TimelineView.vue";
 import BoardFormSheet from "@/components/Project/BoardFormSheet.vue";
+import MoveCopySheet from "@/components/MoveCopy/MoveCopySheet.vue";
 import FilterButton from "@/components/Filter/FilterButton.vue";
 import SortButton from "@/components/Filter/SortButton.vue";
 import SortSheet from "@/components/Filter/SortSheet.vue";
@@ -182,6 +185,20 @@ function onBoardSaved(saved: Board): void {
   void projects.load(true);
 }
 
+// Move / copy this table to another project.
+const boardMoveCopySheet = ref(false);
+const boardMoveCopyMode = ref<"move" | "copy">("copy");
+function openBoardMoveCopy(mode: "move" | "copy"): void {
+  boardMoveCopyMode.value = mode;
+  boardMoveCopySheet.value = true;
+  menu.value = false;
+}
+function onBoardMoveCopy(result: Task | Board): void {
+  // Moved: this table now lives under another project — reflect it locally.
+  if (boardMoveCopyMode.value === "move") board.value = { ...board.value!, ...(result as Board) };
+  void projects.load(true); // refresh the nav (new/relocated table)
+}
+
 function onStatusesChanged(next: Status[]): void {
   if (board.value) board.value = { ...board.value, statuses: next };
   void load();
@@ -220,6 +237,8 @@ onMounted(loadBoard);
         <PtMenuItem :icon="Clock01Icon" @click="(showHistory = true), (menu = false)">{{ $t("boards.activity") }}</PtMenuItem>
         <PtMenuItem :icon="Analytics01Icon" @click="router.push({ path: '/analytics', query: { scope: 'board', id: board.id } })">{{ $t("nav.analytics") }}</PtMenuItem>
         <PtMenuItem :icon="PencilEdit02Icon" @click="(editingBoard = true), (menu = false)">{{ $t("boards.edit") }}</PtMenuItem>
+        <PtMenuItem v-if="canRun" :icon="Copy01Icon" @click="openBoardMoveCopy('copy')">{{ $t("moveCopy.copyTable") }}</PtMenuItem>
+        <PtMenuItem v-if="canRun" :icon="ArrowRight02Icon" @click="openBoardMoveCopy('move')">{{ $t("moveCopy.moveTable") }}</PtMenuItem>
         <PtMenuItem :icon="Archive01Icon" @click="(showArchived = !showArchived), (menu = false)">
           {{ showArchived ? $t("boards.hideArchivedTasks") : $t("boards.showArchivedTasks") }}
         </PtMenuItem>
@@ -300,6 +319,7 @@ onMounted(loadBoard);
     <SortSheet v-model="showOrder" :sort="order" @pick="pickOrder" @direction="(desc) => (order = { ...order, desc })" />
     <TaskFilterSheet v-model="showFilters" :filters="filters" :users="people" :hide-people="!seesTeam" :labels="meta.labels" :results="filteredTasks.length" @reset="resetFilters" />
     <BoardFormSheet v-model="editingBoard" :project-id="board.project_id" :board="board" @saved="onBoardSaved" />
+    <MoveCopySheet v-model="boardMoveCopySheet" kind="board" :mode="boardMoveCopyMode" :id="board.id" :name="board.name" @done="onBoardMoveCopy" />
     <StatusManagerSheet v-model="managingStatuses" :board="board" @changed="onStatusesChanged" />
     <PtSheet v-model="showHistory" side="end" :title="$t('boards.activity')" width="34rem">
       <ActivityFeed v-if="showHistory" :loader="historyLoader" />
