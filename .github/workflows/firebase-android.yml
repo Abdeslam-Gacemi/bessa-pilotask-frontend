@@ -52,7 +52,7 @@ jobs:
         env:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
         run: |
-          api="${VITE_API_URL:-https://pilotask.bessapromotion.net/api}"
+          api="${VITE_API_URL:-http://192.168.2.25:8020/api}"
           echo "VITE_API_URL=$api" > .env
           echo "API: $api"
 
@@ -152,7 +152,7 @@ jobs:
             echo "APK_UPLOAD_KEY not set — skipping in-app APK upload."
             exit 0
           fi
-          api="${VITE_API_URL:-https://pilotask.bessapromotion.net/api}"
+          api="${VITE_API_URL:-http://192.168.2.25:8020/api}"
           code="${{ github.run_number }}"
           name="1.0.${{ github.run_number }}"
           echo "Uploading $name (versionCode $code) to $api/app/releases"
