@@ -10,6 +10,7 @@ import PtSheet from "@/components/ui/PtSheet.vue";
 import PtSkeleton from "@/components/ui/PtSkeleton.vue";
 import PtEmpty from "@/components/ui/PtEmpty.vue";
 import { apiKeysApi } from "@/api/endpoints";
+import { copyText } from "@/services/clipboard";
 import { useApiError } from "@/composables/useApiError";
 import { useConfirm } from "@/composables/useConfirm";
 import { useDates } from "@/composables/useDates";
@@ -82,14 +83,13 @@ async function submit(): Promise<void> {
 }
 
 async function copyToken(): Promise<void> {
-  if (!fresh.value?.token) return;
-  try {
-    await navigator.clipboard.writeText(fresh.value.token);
+  const token = fresh.value?.token;
+  if (!token) return;
+  if (await copyText(token)) {
     copied.value = true;
     toast.success(t("apiKeys.copied"));
-  } catch {
-    // Clipboard blocked: leave the token on screen for a manual copy.
   }
+  // Else: copy failed — the token stays on screen for a manual copy.
 }
 
 async function revoke(key: ApiKey): Promise<void> {

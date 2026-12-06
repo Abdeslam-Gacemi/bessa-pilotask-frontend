@@ -4,6 +4,7 @@ import { Alert02Icon, Idea01Icon, Link01Icon, Tick02Icon } from "@hugeicons/core
 import HelpText from "./HelpText.vue";
 import PtIcon from "@/components/ui/PtIcon.vue";
 import type { HelpArticle } from "@/help/types";
+import { copyText } from "@/services/clipboard";
 
 /** One help article: title with its audience and a copy-link button, then paragraphs, steps, lists and callouts. */
 defineProps<{ article: HelpArticle; query?: string }>();
@@ -12,9 +13,7 @@ const copied = ref(false);
 
 async function copyLink(id: string): Promise<void> {
   const url = `${location.origin}${location.pathname}#${id}`;
-  try {
-    await navigator.clipboard.writeText(url);
-  } catch {
+  if (!(await copyText(url))) {
     history.replaceState(history.state, "", `#${id}`);
   }
   copied.value = true;
