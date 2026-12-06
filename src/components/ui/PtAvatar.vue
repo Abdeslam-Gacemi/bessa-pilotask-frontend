@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
+// Avatars are always generated in-app from the person's name (initials + a stable colour).
+// `src` is still accepted so callers can keep passing a user's avatar_url, but it is ignored
+// on purpose — we never render remote avatar images.
 const props = withDefaults(defineProps<{ name: string; src?: string | null; size?: number; ring?: boolean }>(), { size: 32 });
 
 const TONES = ["#DDE8F5", "#E8E1F7", "#DFF0E6", "#F8E6D2", "#F6DDE1", "#E3E8D7", "#DCEFF1"];
@@ -35,7 +38,6 @@ const tone = computed(() => {
     }"
     :title="name"
   >
-    <img v-if="src" :src="src" :alt="name" class="size-full object-cover" loading="lazy" />
-    <template v-else>{{ initials }}</template>
+    {{ initials }}
   </span>
 </template>
