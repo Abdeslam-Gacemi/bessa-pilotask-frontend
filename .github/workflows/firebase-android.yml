@@ -158,7 +158,7 @@ jobs:
           echo "Uploading $name (versionCode $code) to $api/app/releases"
           http=$(curl -sS -o /tmp/upload.out -w '%{http_code}' \
             -X POST "$api/app/releases" \
-            -H "X-Api-Key: $APK_UPLOAD_KEY" \
+            -H "Authorization: Bearer $APK_UPLOAD_KEY" \
             -H "Accept: application/json" \
             -F "platform=android" \
             -F "version_name=$name" \
