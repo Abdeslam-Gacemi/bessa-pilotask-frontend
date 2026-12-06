@@ -24,7 +24,7 @@ const busy = computed(() => isTaskBusy(props.task.id));
 <template>
   <div
     class="group flex items-center gap-3 rounded-2xl px-3 transition hover:bg-surface-2"
-    :class="[dense ? 'py-2' : 'py-3', busy && 'opacity-70', selected && 'bg-surface-2 ring-2 ring-ink']"
+    :class="[dense ? 'py-2' : 'py-3', busy && 'opacity-70', selected && 'bg-primary-soft ring-1 ring-primary']"
     :aria-busy="busy"
   >
     <!-- While picking tasks for a bulk action, the leading control selects the row; otherwise it marks it done. -->
@@ -32,7 +32,7 @@ const busy = computed(() => isTaskBusy(props.task.id));
       v-if="selectMode"
       type="button"
       class="grid size-6 shrink-0 place-items-center rounded-full border-2 transition"
-      :class="selected ? 'border-ink bg-ink text-on-ink' : 'border-line text-transparent hover:border-ink'"
+      :class="selected ? 'border-primary bg-primary text-white' : 'border-line text-transparent hover:border-primary'"
       :aria-label="$t('bulk.select')"
       :aria-pressed="selected"
       @click.stop="$emit('select', task)"

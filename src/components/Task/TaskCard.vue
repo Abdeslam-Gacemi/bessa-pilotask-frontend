@@ -25,7 +25,7 @@ const busy = computed(() => isTaskBusy(props.task.id));
     :class="[
       busy && 'pt-card-busy',
       selectMode ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing',
-      selected ? 'border-ink ring-2 ring-ink' : 'border-line',
+      selected ? 'border-primary ring-2 ring-primary' : 'border-line',
     ]"
     :aria-busy="busy"
     tabindex="0"
@@ -37,7 +37,7 @@ const busy = computed(() => isTaskBusy(props.task.id));
     <span
       v-if="selectMode"
       class="absolute end-2.5 top-2.5 z-10 grid size-6 place-items-center rounded-full border-2 transition"
-      :class="selected ? 'border-ink bg-ink text-on-ink' : 'border-line bg-surface text-transparent'"
+      :class="selected ? 'border-primary bg-primary text-white' : 'border-line bg-surface text-transparent'"
     >
       <PtIcon :icon="Tick02Icon" :size="13" :stroke="3" />
     </span>

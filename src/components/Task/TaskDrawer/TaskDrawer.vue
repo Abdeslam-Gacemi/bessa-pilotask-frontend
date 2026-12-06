@@ -10,6 +10,7 @@ import {
   Calendar03Icon,
   Copy01Icon,
   Flag02Icon,
+  MoreHorizontalIcon,
   PencilEdit02Icon,
   Tag01Icon,
   UserMultipleIcon,
@@ -21,6 +22,8 @@ import PtAvatar from "@/components/ui/PtAvatar.vue";
 import PtUserPicker from "@/components/ui/PtUserPicker.vue";
 import PtIcon from "@/components/ui/PtIcon.vue";
 import PtIconButton from "@/components/ui/PtIconButton.vue";
+import PtMenuItem from "@/components/ui/PtMenuItem.vue";
+import PtPopover from "@/components/ui/PtPopover.vue";
 import PtSegmented from "@/components/ui/PtSegmented.vue";
 import PtSheet from "@/components/ui/PtSheet.vue";
 import PtSkeleton from "@/components/ui/PtSkeleton.vue";
@@ -44,12 +47,15 @@ const props = defineProps<{ taskId: number | null }>();
 const open = defineModel<boolean>({ required: true });
 const emit = defineEmits<{ updated: [task: Task]; deleted: [id: number] }>();
 
+// Overflow actions (edit / move / copy / archive) live in a kebab menu to keep the header roomy.
+const menu = ref(false);
 // Move / copy this task to another table.
 const moveCopySheet = ref(false);
 const moveCopyMode = ref<"move" | "copy">("move");
 function openMoveCopy(mode: "move" | "copy"): void {
   moveCopyMode.value = mode;
   moveCopySheet.value = true;
+  menu.value = false;
 }
 function onMoveCopy(result: Task | Board): void {
   emit("updated", result as Task);
@@ -175,20 +181,22 @@ async function archive(): Promise<void> {
     <template #header>
       <div class="flex min-w-0 flex-1 items-center gap-2">
         <span v-if="task" class="size-3 shrink-0 rounded-full" :style="{ background: taskAccent(task) }" />
-        <span class="truncate text-sm font-semibold text-muted">
-          <span v-if="task?.board?.project?.name">{{ task.board.project.name }} <span class="text-subtle">·</span> </span>{{ task?.board?.name }}
-        </span>
+        <div class="min-w-0">
+          <p v-if="task?.board?.project?.name" class="truncate text-[11px] font-semibold leading-tight text-subtle">{{ task.board.project.name }}</p>
+          <p class="truncate text-sm font-semibold leading-tight text-muted">{{ task?.board?.name }}</p>
+        </div>
       </div>
-      <PtIconButton v-if="task?.can?.update" :icon="PencilEdit02Icon" :label="$t('common.edit')" @click="editing = true" />
-      <PtIconButton v-if="task?.can?.update" :icon="Copy01Icon" :label="$t('moveCopy.copyTask')" @click="openMoveCopy('copy')" />
-      <PtIconButton v-if="task?.can?.update" :icon="ArrowRight02Icon" :label="$t('moveCopy.moveTask')" @click="openMoveCopy('move')" />
-      <PtIconButton
-        v-if="task?.can?.delete"
-        :icon="Archive01Icon"
-        :label="task.archived_at ? $t('common.unarchive') : $t('common.archive')"
-        :class="task.archived_at ? '' : 'text-warning'"
-        @click="archive"
-      />
+      <PtPopover v-if="task && (task.can?.update || task.can?.delete)" v-model="menu" align="end" width="14rem">
+        <template #trigger="{ toggle }">
+          <PtIconButton :icon="MoreHorizontalIcon" :label="$t('common.more')" variant="surface" @click="toggle" />
+        </template>
+        <PtMenuItem v-if="task.can?.update" :icon="PencilEdit02Icon" @click="(editing = true), (menu = false)">{{ $t("common.edit") }}</PtMenuItem>
+        <PtMenuItem v-if="task.can?.update" :icon="Copy01Icon" @click="openMoveCopy('copy')">{{ $t("moveCopy.copyTask") }}</PtMenuItem>
+        <PtMenuItem v-if="task.can?.update" :icon="ArrowRight02Icon" @click="openMoveCopy('move')">{{ $t("moveCopy.moveTask") }}</PtMenuItem>
+        <PtMenuItem v-if="task.can?.delete" :icon="Archive01Icon" :danger="!task.archived_at" @click="(archive()), (menu = false)">
+          {{ task.archived_at ? $t("common.unarchive") : $t("common.archive") }}
+        </PtMenuItem>
+      </PtPopover>
     </template>
 
     <div v-if="!task" class="flex flex-col gap-4 py-4">
