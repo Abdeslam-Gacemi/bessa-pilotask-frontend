@@ -289,8 +289,12 @@ export const analyticsApi = {
 
 export const appApi = {
   /** Current build info + a fresh signed download link, for signed-in people. */
-  latest: (platform: "android" = "android", o: CallOptions = {}) =>
-    data(http.get<AppRelease>("/app/releases/latest", { params: { platform }, ...o })),
+  latest: async (platform: "android" = "android", o: CallOptions = {}) => {
+    // Some backends omit the `available` flag and just return the release; treat a
+    // release that has a download link as available.
+    const res = await data(http.get<AppRelease>("/app/releases/latest", { params: { platform }, ...o }));
+    return { ...res, available: res.available ?? Boolean(res.download_url) };
+  },
 };
 
 export const apiKeysApi = {
