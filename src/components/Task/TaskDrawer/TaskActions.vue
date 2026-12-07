@@ -49,6 +49,11 @@ const types = ref<ActionType[]>([]);
 const actions = ref<TaskAction[]>([]);
 const loading = ref(true);
 const busyId = ref<number | null>(null);
+// Odoo deletes an activity when it is marked done, so it won't come back on a
+// reload. We keep it on screen for the rest of the session — ticked and tagged
+// "Done" — rather than making it vanish under the person.
+const doneIds = ref(new Set<number>());
+const isDone = (action: TaskAction) => doneIds.value.has(action.id);
 
 /* ---------- loading ---------- */
 
@@ -80,12 +85,14 @@ const groups = computed(() => {
       state,
       items: mine.value
         .filter((a) => a.state === state)
-        .sort((a, b) => (a.due_on ?? "9999").localeCompare(b.due_on ?? "9999")),
+        // Pending first, done sink to the bottom of their group, then by due date.
+        .sort((a, b) => Number(isDone(a)) - Number(isDone(b)) || (a.due_on ?? "9999").localeCompare(b.due_on ?? "9999")),
     }))
     .filter((group) => group.items.length);
 });
 
-const emitCount = () => emit("count", mine.value.length);
+// The tab badge counts what is still pending, not the ones just completed.
+const emitCount = () => emit("count", mine.value.filter((a) => !isDone(a)).length);
 
 /* ---------- type presentation ---------- */
 
@@ -282,11 +289,11 @@ async function submit(): Promise<void> {
 /* ---------- row actions ---------- */
 
 async function markDone(action: TaskAction): Promise<void> {
-  if (busyId.value) return;
+  if (busyId.value || isDone(action)) return;
   busyId.value = action.id;
   try {
     await actionsApi.done(action.id);
-    actions.value = actions.value.filter((a) => a.id !== action.id);
+    doneIds.value.add(action.id); // keep it listed as done rather than removing it
     emitCount();
     haptics.success();
     toast.success(t("actions.markedDone"));
@@ -445,41 +452,52 @@ async function cancel(action: TaskAction): Promise<void> {
         leave-to-class="opacity-0 translate-x-3"
         move-class="transition-transform duration-300 ease-out"
       >
-        <li v-for="action in group.items" :key="action.id" class="group/row flex items-start gap-3 rounded-2xl bg-surface-2 p-3 transition hover:bg-surface-3">
-          <!-- checkbox-style mark-done -->
+        <li
+          v-for="action in group.items"
+          :key="action.id"
+          class="group/row flex items-start gap-3 rounded-2xl p-3 transition"
+          :class="isDone(action) ? 'bg-surface-2/50' : 'bg-surface-2 hover:bg-surface-3'"
+        >
+          <!-- checkbox-style mark-done; stays ticked once done -->
           <button
             type="button"
-            class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border-2 bg-surface transition hover:bg-primary-soft hover:border-primary disabled:opacity-50"
-            :class="STATE[action.state].ring"
-            :disabled="(action.can && !action.can.done) || busyId === action.id"
-            :title="$t('actions.markDone')"
+            class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border-2 transition disabled:cursor-default"
+            :class="isDone(action) ? 'border-success bg-success text-white' : `bg-surface hover:border-primary hover:bg-primary-soft disabled:opacity-50 ${STATE[action.state].ring}`"
+            :disabled="isDone(action) || (action.can && !action.can.done) || busyId === action.id"
+            :title="isDone(action) ? $t('actions.done') : $t('actions.markDone')"
             @click="markDone(action)"
           >
             <PtIcon
               :icon="busyId === action.id ? Loading03Icon : Tick02Icon"
               :size="14"
-              class="text-primary transition"
-              :class="busyId === action.id ? 'animate-spin opacity-100' : 'opacity-0 group-hover/row:opacity-100'"
+              class="transition"
+              :class="isDone(action) ? 'text-white opacity-100' : busyId === action.id ? 'animate-spin text-primary opacity-100' : 'text-primary opacity-0 group-hover/row:opacity-100'"
             />
           </button>
 
           <div class="min-w-0 flex-1">
             <div class="flex items-start gap-2">
-              <PtIcon :icon="typeIcon(action.type)" :size="16" class="mt-0.5 shrink-0 text-muted" />
-              <span class="min-w-0 flex-1 text-sm font-semibold break-words">{{ action.summary || action.type?.name }}</span>
-              <div class="flex shrink-0 opacity-0 transition group-hover/row:opacity-100 focus-within:opacity-100 max-md:opacity-100">
+              <PtIcon :icon="typeIcon(action.type)" :size="16" class="mt-0.5 shrink-0 text-muted" :class="isDone(action) && 'opacity-60'" />
+              <span class="min-w-0 flex-1 text-sm font-semibold break-words" :class="isDone(action) && 'text-muted line-through'">{{ action.summary || action.type?.name }}</span>
+              <div v-if="!isDone(action)" class="flex shrink-0 opacity-0 transition group-hover/row:opacity-100 focus-within:opacity-100 max-md:opacity-100">
                 <PtIconButton v-if="!action.can || action.can.update" :icon="PencilEdit02Icon" :size="15" :label="$t('common.edit')" @click="openEdit(action)" />
                 <PtIconButton v-if="!action.can || action.can.delete" :icon="Delete02Icon" :size="15" :label="$t('actions.cancelAction')" @click="cancel(action)" />
               </div>
             </div>
             <div class="mt-1.5 flex flex-wrap items-center gap-2">
-              <span class="rounded-full px-2 py-0.5 text-[11px] font-semibold" :class="STATE[action.state].chip">{{ dueText(action) }}</span>
+              <span
+                v-if="isDone(action)"
+                class="inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-semibold text-success"
+              >
+                <PtIcon :icon="Tick02Icon" :size="12" />{{ $t("actions.done") }}
+              </span>
+              <span v-else class="rounded-full px-2 py-0.5 text-[11px] font-semibold" :class="STATE[action.state].chip">{{ dueText(action) }}</span>
               <span v-if="action.type?.name && action.summary" class="text-xs text-subtle">{{ action.type.name }}</span>
             </div>
-            <div v-if="hasNote(action.note)" v-media class="pt-prose mt-2 text-sm text-muted" v-html="action.note" />
+            <div v-if="hasNote(action.note)" v-media class="pt-prose mt-2 text-sm text-muted" :class="isDone(action) && 'opacity-60'" v-html="action.note" />
 
             <!-- Call-to-action: dial the number / open an e-mail, straight from the reminder -->
-            <div v-if="action.phone_url || action.email_url" class="mt-2.5 flex flex-wrap gap-2">
+            <div v-if="!isDone(action) && (action.phone_url || action.email_url)" class="mt-2.5 flex flex-wrap gap-2">
               <a
                 v-if="action.phone_url"
                 :href="action.phone_url"

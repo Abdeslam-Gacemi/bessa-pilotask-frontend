@@ -384,6 +384,7 @@
     "noDue": "Sans date",
     "inAWeek": "Dans une semaine",
     "markDone": "Marquer comme fait",
+    "done": "Fait",
     "markedDone": "Action marquée comme faite",
     "cancelAction": "Annuler l'action",
     "emptyTitle": "Aucune action",
