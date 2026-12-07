@@ -7,6 +7,7 @@ import {
   Cancel01Icon,
   CheckmarkSquare03Icon,
   Delete02Icon,
+  Loading03Icon,
   Mail01Icon,
   PencilEdit02Icon,
   Tick02Icon,
@@ -150,6 +151,20 @@ const needsEmail = computed(() => contactFields(selectedType.value).includes("em
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** A plausible phone: a leading +/digit then 6–14 more digits, spaces and separators allowed. */
 const PHONE_RE = /^\+?[\d][\d\s().-]{5,}$/;
+
+/** Keep only phone-legal characters as the person types (no letters). */
+function onPhoneInput(event: Event): void {
+  const el = event.target as HTMLInputElement;
+  const cleaned = el.value.replace(/[^\d+\s().-]/g, "").replace(/(?!^)\+/g, "");
+  if (cleaned !== el.value) {
+    const caret = el.selectionStart ?? el.value.length;
+    const pos = Math.max(0, caret - (el.value.length - cleaned.length));
+    form.value.phone = cleaned;
+    el.value = cleaned;
+    el.setSelectionRange(pos, pos);
+  }
+  fieldErrors.value.phone = undefined;
+}
 
 /** Local check before hitting the server; the server has the final say (422). */
 function validate(): boolean {
@@ -312,18 +327,22 @@ async function cancel(action: TaskAction): Promise<void> {
           <PtIconButton :icon="Cancel01Icon" :size="18" :label="$t('common.cancel')" @click="closeComposer" />
         </div>
 
-        <!-- type picker -->
-        <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <button
-            v-for="type in types"
-            :key="type.id"
-            type="button"
-            class="flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition active:scale-95"
-            :class="form.type_id === type.id ? 'bg-primary-soft text-primary ring-1 ring-primary/25' : 'bg-surface-2 text-muted hover:bg-surface-3'"
-            @click="pickType(type)"
-          >
-            <PtIcon :icon="typeIcon(type)" :size="15" />{{ type.name }}
-          </button>
+        <!-- type picker: wraps so every type stays visible (no hidden scroll) -->
+        <div class="flex flex-col gap-1.5">
+          <span class="pt-label">{{ $t("actions.type") }}</span>
+          <div class="flex flex-wrap gap-2">
+            <button
+              v-for="type in types"
+              :key="type.id"
+              type="button"
+              class="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ring-1 transition active:scale-95"
+              :class="form.type_id === type.id ? 'bg-primary-soft text-primary ring-primary/30' : 'bg-surface text-muted ring-line hover:bg-surface-2 hover:text-fg'"
+              :aria-pressed="form.type_id === type.id"
+              @click="pickType(type)"
+            >
+              <PtIcon :icon="typeIcon(type)" :size="15" />{{ type.name }}
+            </button>
+          </div>
         </div>
 
         <input v-model="form.summary" class="pt-field" :placeholder="$t('actions.summaryPlaceholder')" @input="summaryTouched = true" />
@@ -337,13 +356,16 @@ async function cancel(action: TaskAction): Promise<void> {
               type="tel"
               inputmode="tel"
               autocomplete="tel"
+              dir="ltr"
               class="pt-field ps-10"
               :class="fieldErrors.phone && 'border-danger! ring-danger/15! focus:border-danger!'"
               :placeholder="$t('actions.phonePlaceholder')"
-              @input="fieldErrors.phone = undefined"
+              @input="onPhoneInput"
             />
           </div>
-          <p v-if="fieldErrors.phone" class="mt-1 ps-1 text-xs font-semibold text-danger">{{ fieldErrors.phone }}</p>
+          <p class="mt-1 ps-1 text-xs" :class="fieldErrors.phone ? 'font-semibold text-danger' : 'text-subtle'">
+            {{ fieldErrors.phone || $t("actions.phoneHint") }}
+          </p>
         </div>
 
         <div v-if="needsEmail">
@@ -365,10 +387,10 @@ async function cancel(action: TaskAction): Promise<void> {
 
         <div class="flex flex-wrap items-center gap-2">
           <input v-model="form.due_on" type="date" class="pt-field max-w-44" />
-          <div class="flex gap-1.5">
-            <button type="button" class="pt-chip" @click="setDue('today')">{{ $t("dates.dueToday") }}</button>
-            <button type="button" class="pt-chip" @click="setDue('tomorrow')">{{ $t("dates.dueTomorrow") }}</button>
-            <button type="button" class="pt-chip" @click="setDue('week')">{{ $t("actions.inAWeek") }}</button>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" class="pt-chip hover:bg-surface-2 active:scale-95" @click="setDue('today')">{{ $t("dates.dueToday") }}</button>
+            <button type="button" class="pt-chip hover:bg-surface-2 active:scale-95" @click="setDue('tomorrow')">{{ $t("dates.dueTomorrow") }}</button>
+            <button type="button" class="pt-chip hover:bg-surface-2 active:scale-95" @click="setDue('week')">{{ $t("actions.inAWeek") }}</button>
           </div>
         </div>
 
@@ -413,18 +435,31 @@ async function cancel(action: TaskAction): Promise<void> {
         <span class="text-subtle">{{ group.items.length }}</span>
       </h4>
 
-      <TransitionGroup tag="ul" class="flex flex-col gap-2" enter-active-class="transition duration-200" enter-from-class="opacity-0 -translate-y-1" leave-active-class="transition duration-150 absolute" leave-to-class="opacity-0 scale-95">
-        <li v-for="action in group.items" :key="action.id" class="group/row flex items-start gap-3 rounded-2xl bg-surface-2 p-3 transition">
+      <TransitionGroup
+        tag="ul"
+        class="flex flex-col gap-2"
+        enter-active-class="transition duration-200 ease-out"
+        enter-from-class="opacity-0 -translate-y-1"
+        leave-active-class="transition duration-200 ease-in absolute w-full"
+        leave-to-class="opacity-0 translate-x-3"
+        move-class="transition-transform duration-300 ease-out"
+      >
+        <li v-for="action in group.items" :key="action.id" class="group/row flex items-start gap-3 rounded-2xl bg-surface-2 p-3 transition hover:bg-surface-3">
           <!-- checkbox-style mark-done -->
           <button
             type="button"
-            class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border-2 bg-surface transition hover:bg-primary-soft disabled:opacity-50"
+            class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border-2 bg-surface transition hover:bg-primary-soft hover:border-primary disabled:opacity-50"
             :class="STATE[action.state].ring"
             :disabled="(action.can && !action.can.done) || busyId === action.id"
             :title="$t('actions.markDone')"
             @click="markDone(action)"
           >
-            <PtIcon :icon="Tick02Icon" :size="14" class="text-primary opacity-0 transition group-hover/row:opacity-100" />
+            <PtIcon
+              :icon="busyId === action.id ? Loading03Icon : Tick02Icon"
+              :size="14"
+              class="text-primary transition"
+              :class="busyId === action.id ? 'animate-spin opacity-100' : 'opacity-0 group-hover/row:opacity-100'"
+            />
           </button>
 
           <div class="min-w-0 flex-1">
