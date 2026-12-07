@@ -167,6 +167,29 @@ async function remove(comment: Comment): Promise<void> {
   comments.value = comments.value.filter((c) => c.id !== comment.id);
   emit("changed", comments.value.length);
 }
+
+/* ---------- live sync (merged by id so a replayed row is harmless) ---------- */
+
+/** Apply new/edited comments pushed by the poller, skipping one being edited here. */
+function applyComments(incoming: Comment[]): void {
+  if (!incoming.length) return;
+  for (const comment of incoming) {
+    if (comment.id === editingId.value) continue;
+    const index = comments.value.findIndex((c) => c.id === comment.id);
+    if (index === -1) comments.value.unshift(comment);
+    else comments.value[index] = comment;
+  }
+  emit("changed", comments.value.length);
+}
+
+function removeComments(ids: number[]): void {
+  if (!ids.length) return;
+  const before = comments.value.length;
+  comments.value = comments.value.filter((c) => !ids.includes(c.id));
+  if (comments.value.length !== before) emit("changed", comments.value.length);
+}
+
+defineExpose({ applyComments, removeComments });
 </script>
 
 <template>

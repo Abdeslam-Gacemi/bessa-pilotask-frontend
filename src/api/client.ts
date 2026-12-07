@@ -8,7 +8,9 @@ import { tokenStore } from "@/services/tokenStore";
  */
 export const http = axios.create({
   baseURL: import.meta.env.VITE_API_URL ?? "http://localhost:8000/api",
-  headers: { Accept: "application/json" },
+  // X-App lets the backend tell Pilotask apart from other clients (required by
+  // the live-sync endpoints, harmless elsewhere).
+  headers: { Accept: "application/json", "X-App": "pilotask" },
   timeout: 20_000,
 });
 

@@ -344,6 +344,34 @@ export interface AnalyticsReport {
   upcoming: (Pick<Task, "id" | "title" | "board_id" | "due_at" | "priority"> & { assignees: User[]; board: Pick<Board, "id" | "name" | "color"> })[];
 }
 
+/** Which screen is open, sent to the live-sync poller so it scopes its diff. */
+export type OpenType = "project" | "board" | "task";
+
+/**
+ * Incremental changes since `last_call_timestamp`, returned by `/changes`
+ * (and embedded in `/notifications`). Every list is merged by id; `removed`
+ * lists ids to drop; `full_reload` asks the open screen to reload from scratch.
+ */
+export interface Changes {
+  /** Projects touched (sidebar), always included. */
+  projects?: Project[];
+  /** Tables of the open project/table. */
+  boards?: Board[];
+  /** Changed tasks for the open screen; on a task screen, `tasks[0]` is the full task. */
+  tasks?: Task[];
+  /** New or edited comments of the open task. */
+  comments?: Comment[];
+  /** Full activity list of the open task when it changed, else null. */
+  activities?: ActivityLog[] | null;
+  activity_ids?: number[];
+  /** Ids no longer visible (archived, deleted). If the open entity is here, close its screen. */
+  removed?: { projects?: number[]; boards?: number[]; tasks?: number[]; comments?: number[] };
+  /** More than ~200 tasks changed: reload the open screen instead of merging. */
+  full_reload?: boolean;
+  /** Server clock to echo back as `last_call_timestamp` next time (never the phone's). */
+  server_time?: string;
+}
+
 export interface Paginated<T> {
   data: T[];
   meta?: { current_page?: number; last_page?: number; total?: number; next_cursor?: string | null };

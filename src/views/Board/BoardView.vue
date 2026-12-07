@@ -52,13 +52,14 @@ import { isTaskBusy, whileTaskBusy } from "@/composables/useTaskBusy";
 import { useAccess } from "@/composables/useAccess";
 import { useRequest } from "@/composables/useRequest";
 import { haptics } from "@/services/haptics";
+import { useLiveSync } from "@/services/liveSync";
 import { useTaskUi } from "@/composables/useTaskUi";
 import { useToast } from "@/composables/useToast";
 import { tableIcon } from "@/plugins/icons";
 import { useMetaStore } from "@/stores/meta";
 import { useProjectsStore } from "@/stores/projects";
 import { useSessionStore } from "@/stores/session";
-import type { Board, Status, Task } from "@/types/models";
+import type { Board, Changes, Status, Task } from "@/types/models";
 
 type View = "kanban" | "list" | "timeline";
 
@@ -124,12 +125,34 @@ async function loadBoard(): Promise<void> {
     const result = await boardRequest.run((signal) => boardsApi.get(props.id, { signal }));
     if (!result) return;
     board.value = result;
+    live.setOpen("board", props.id); // scope the live poller to this table
     await reloadTasks();
   } catch (error) {
     errors.report(error);
     await router.replace("/projects");
   }
 }
+
+// Merge live changes for this table: refreshed tasks, dropped tasks, the table's
+// own edits (name, colour…), and reloads/relocations. Everything keys by id, so
+// a row the server replays within its 2 s window is applied twice harmlessly.
+function onLiveChanges(changes: Changes): void {
+  if (changes.removed?.boards?.includes(props.id)) {
+    void router.replace(board.value ? `/projects/${board.value.project_id}` : "/projects");
+    return;
+  }
+  const freshBoard = changes.boards?.find((b) => b.id === props.id);
+  if (freshBoard && board.value) board.value = { ...board.value, ...freshBoard, statuses: freshBoard.statuses ?? board.value.statuses };
+
+  if (changes.full_reload) {
+    void reloadTasks();
+    return;
+  }
+  changes.tasks?.forEach((task) => upsert(task));
+  changes.removed?.tasks?.forEach((id) => remove(id));
+}
+
+const live = useLiveSync(onLiveChanges);
 
 /** The live board, or — when browsing archived — only the archived tasks. */
 function reloadTasks(): Promise<void> {

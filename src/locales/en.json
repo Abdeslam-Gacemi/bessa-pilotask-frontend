@@ -866,5 +866,9 @@
     "message": "Version {version} is ready. Update now?",
     "update": "Update",
     "failed": "Download failed. Please try again."
+  },
+  "sync": {
+    "updateAvailable": "This task was updated",
+    "refresh": "Refresh"
   }
 }

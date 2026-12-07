@@ -5,6 +5,8 @@ import type {
   AnalyticsScopeType,
   AppNotification,
   Board,
+  Changes,
+  OpenType,
   AccessSettings,
   Comment,
   Entity,
@@ -369,4 +371,27 @@ export const notificationsApi = {
   test: () => data(http.post<{ devices: number; mail: string }>("/notifications/test")),
   registerDevice: (token: string, platform: "web" | "android" | "ios") => http.post("/device-tokens", { token, platform }),
   unregisterDevice: (token: string) => http.delete("/device-tokens", { data: { token } }),
+};
+
+/** Parameters shared by `/changes` and the polling form of `/notifications`. */
+export interface ChangesQuery {
+  /** Server clock from the previous response's `meta.server_time` (not the phone's). */
+  last_call_timestamp?: string;
+  open_type?: OpenType;
+  open_id?: number;
+}
+
+export const changesApi = {
+  /**
+   * Incremental diff for the open screen. Reads the body directly so it tolerates
+   * either a `{ data, meta }` envelope (`data` = changes, `meta.server_time`) or a
+   * bare `changes` object with `server_time` inside.
+   */
+  poll: (params: ChangesQuery, o: CallOptions = {}): Promise<{ changes: Changes; serverTime?: string }> =>
+    http.get<{ data?: Changes; meta?: { server_time?: string } } | Changes>("/changes", { params, ...o }).then((response) => {
+      const body = response.data as { data?: Changes; meta?: { server_time?: string } } & Changes;
+      const changes: Changes = body?.data ?? body ?? {};
+      const serverTime = body?.meta?.server_time ?? changes.server_time;
+      return { changes, serverTime };
+    }),
 };

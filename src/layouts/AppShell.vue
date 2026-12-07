@@ -40,6 +40,7 @@ import { hasOpenOverlay } from "@/composables/useOverlay";
 import { useToast } from "@/composables/useToast";
 import { tableIcon, type Icon } from "@/plugins/icons";
 import { startPush, stopPush } from "@/services/push";
+import { startLiveSync, stopLiveSync } from "@/services/liveSync";
 import { useMetaStore } from "@/stores/meta";
 import { useNotificationsStore } from "@/stores/notifications";
 import { useProjectsStore } from "@/stores/projects";
@@ -122,13 +123,17 @@ taskUi.onChanged(() => void myTasks.refresh());
 onMounted(async () => {
   await Promise.all([meta.load(), projects.load(), myTasks.refresh()]).catch(() => toast.error(t("errors.network")));
   inbox.start();
+  startLiveSync();
   void startPush({
     onMessage: () => void inbox.refresh(),
     onOpen: openTarget,
   });
 });
 
-onUnmounted(() => inbox.stop());
+onUnmounted(() => {
+  inbox.stop();
+  stopLiveSync();
+});
 
 async function signOut(): Promise<void> {
   // The dialog keeps a spinner on its button until the sign-out is done.
@@ -136,6 +141,7 @@ async function signOut(): Promise<void> {
     await stopPush();
     await session.logout();
     inbox.stop();
+    stopLiveSync();
   });
   if (done) await router.replace({ name: "login" });
 }

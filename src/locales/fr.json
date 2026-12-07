@@ -866,5 +866,9 @@
     "message": "La version {version} est prête. Mettre à jour maintenant ?",
     "update": "Mettre à jour",
     "failed": "Échec du téléchargement. Veuillez réessayer."
+  },
+  "sync": {
+    "updateAvailable": "Cette tâche a été mise à jour",
+    "refresh": "Actualiser"
   }
 }

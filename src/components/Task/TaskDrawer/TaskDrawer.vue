@@ -39,8 +39,9 @@ import { useConfirm } from "@/composables/useConfirm";
 import { useDates } from "@/composables/useDates";
 import { useRequest } from "@/composables/useRequest";
 import { useToast } from "@/composables/useToast";
+import { useLiveSync } from "@/services/liveSync";
 import { taskAccent } from "@/domain/tasks";
-import type { Board, Task, User } from "@/types/models";
+import type { Board, Changes, Task, User } from "@/types/models";
 
 /** Task details: fields, status, comments and history. Opening it is logged as a view. */
 const props = defineProps<{ taskId: number | null }>();
@@ -73,20 +74,63 @@ const request = useRequest();
 const task = ref<Task | null>(null);
 const tab = ref<"comments" | "activity">("comments");
 const editing = ref(false);
+const commentThread = ref<InstanceType<typeof CommentThread> | null>(null);
+const activityFeed = ref<InstanceType<typeof ActivityFeed> | null>(null);
 const activityLoader = computed(() => {
   const id = task.value?.id;
   return (params: object, signal?: AbortSignal) => tasksApi.activity(id ?? 0, params, { signal });
 });
 
+// ─── Live sync: auto-apply changes, but never overwrite an open edit ──────────
+// A change that lands while the edit form is open is buffered and offered as a
+// "refresh" banner instead, so the person's in-progress input is not clobbered.
+const pendingTask = ref<Task | null>(null);
+
+function onLiveChanges(changes: Changes): void {
+  const id = props.taskId;
+  if (!open.value || !id) return;
+
+  if (changes.removed?.tasks?.includes(id)) {
+    emit("deleted", id);
+    open.value = false;
+    return;
+  }
+
+  const fresh = changes.tasks?.find((t) => t.id === id);
+  if (fresh) {
+    if (editing.value) pendingTask.value = fresh;
+    else task.value = merge(fresh);
+  }
+  if (changes.comments?.length) commentThread.value?.applyComments(changes.comments);
+  if (changes.removed?.comments?.length) commentThread.value?.removeComments(changes.removed.comments);
+  // A non-null activity list means the task's history moved: reload the feed if it's showing.
+  if (changes.activities !== null && changes.activities !== undefined && tab.value === "activity") activityFeed.value?.reload();
+}
+
+/** Apply the buffered update after the person chooses to refresh. */
+function applyPending(): void {
+  if (!pendingTask.value) return;
+  task.value = merge(pendingTask.value);
+  emit("updated", task.value);
+  pendingTask.value = null;
+}
+
+const live = useLiveSync(onLiveChanges);
+
 watch(
   () => [open.value, props.taskId] as const,
   async ([isOpen, id]) => {
-    if (!isOpen || !id) return;
+    if (!isOpen || !id) {
+      live.release();
+      return;
+    }
     task.value = null;
+    pendingTask.value = null;
     tab.value = "comments";
     try {
       const result = await request.run((signal) => tasksApi.get(id, { signal }));
       if (result) task.value = result;
+      live.setOpen("task", id); // scope the live poller to this task while it is open
     } catch (error) {
       errors.report(error);
       open.value = false;
@@ -127,6 +171,7 @@ async function changeStatus(event: Event): Promise<void> {
 
 function onSaved(saved: Task): void {
   task.value = merge(saved);
+  pendingTask.value = null; // the person's own save supersedes any buffered live update
   emit("updated", task.value);
   toast.success(t("common.saved"));
 }
@@ -206,6 +251,17 @@ async function archive(): Promise<void> {
     </div>
 
     <article v-else class="flex flex-col gap-6 pb-4">
+      <button
+        v-if="pendingTask"
+        type="button"
+        class="flex items-center gap-2 rounded-(--radius-card) bg-primary-soft px-4 py-2.5 text-start text-sm font-semibold text-primary transition hover:brightness-95"
+        @click="applyPending"
+      >
+        <PtIcon :icon="Clock01Icon" :size="18" class="shrink-0" />
+        <span class="flex-1">{{ $t("sync.updateAvailable") }}</span>
+        <span class="shrink-0 underline">{{ $t("sync.refresh") }}</span>
+      </button>
+
       <h1 class="text-2xl leading-tight font-bold">{{ task.title }}</h1>
 
       <div v-if="task.archived_at" class="flex items-center gap-2 rounded-(--radius-card) bg-warning-soft p-3 text-sm font-semibold text-warning">
@@ -309,8 +365,8 @@ async function archive(): Promise<void> {
             { value: 'activity', label: $t('tasks.activity') },
           ]"
         />
-        <CommentThread v-if="tab === 'comments'" :task="task" @changed="(n) => task && (task.comments_count = n)" />
-        <ActivityFeed v-else :loader="activityLoader" />
+        <CommentThread v-if="tab === 'comments'" ref="commentThread" :task="task" @changed="(n) => task && (task.comments_count = n)" />
+        <ActivityFeed v-else ref="activityFeed" :loader="activityLoader" />
       </section>
     </article>
 

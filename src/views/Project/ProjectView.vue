@@ -18,9 +18,10 @@ import { useApiError } from "@/composables/useApiError";
 import { useConfirm } from "@/composables/useConfirm";
 import { useRequest } from "@/composables/useRequest";
 import { useToast } from "@/composables/useToast";
+import { useLiveSync } from "@/services/liveSync";
 import { tableIcon } from "@/plugins/icons";
 import { useProjectsStore } from "@/stores/projects";
-import type { Board, Project } from "@/types/models";
+import type { Board, Changes, Project } from "@/types/models";
 
 const props = defineProps<{ id: number }>();
 const { t } = useI18n();
@@ -43,11 +44,47 @@ async function load(): Promise<void> {
   try {
     const result = await request.run((signal) => projectsApi.get(props.id, { signal }, showArchivedBoards.value));
     if (result) project.value = result;
+    live.setOpen("project", props.id); // scope the live poller to this project
   } catch (error) {
     errors.report(error);
     await router.replace("/projects");
   }
 }
+
+// Merge live changes: the project's own edits and its tables (added, changed,
+// removed), plus a full reload when the diff is too large. Keyed by id so a
+// replayed row is harmless. The sidebar list is updated by the sync service itself.
+function onLiveChanges(changes: Changes): void {
+  if (changes.removed?.projects?.includes(props.id)) {
+    void router.replace("/projects");
+    return;
+  }
+  if (!project.value) return;
+
+  const fresh = changes.projects?.find((p) => p.id === props.id);
+  if (fresh) project.value = { ...project.value, ...fresh, boards: project.value.boards };
+
+  if (changes.full_reload) {
+    void load();
+    return;
+  }
+
+  let boards = project.value.boards ?? [];
+  changes.boards?.forEach((board) => {
+    if (board.project_id !== props.id) {
+      boards = boards.filter((b) => b.id !== board.id); // moved to another project
+      return;
+    }
+    const index = boards.findIndex((b) => b.id === board.id);
+    if (index === -1) boards = [...boards, board];
+    else boards = boards.map((b) => (b.id === board.id ? { ...b, ...board } : b));
+  });
+  const removed = changes.removed?.boards;
+  if (removed?.length) boards = boards.filter((b) => !removed.includes(b.id));
+  project.value = { ...project.value, boards };
+}
+
+const live = useLiveSync(onLiveChanges);
 
 function onProjectSaved(saved: Project): void {
   project.value = { ...project.value!, ...saved };
