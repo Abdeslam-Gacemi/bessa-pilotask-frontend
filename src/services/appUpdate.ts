@@ -1,6 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 import { appApi } from "@/api/endpoints";
 import { safeDownloadUrl } from "@/services/downloadUrl";
+import { tokenStore } from "@/services/tokenStore";
 import type { AppRelease } from "@/types/models";
 
 /**
@@ -36,13 +37,22 @@ export async function installAndroidUpdate(release: AppRelease): Promise<void> {
   const { Filesystem, Directory } = await import("@capacitor/filesystem");
   const { Share } = await import("@capacitor/share");
 
+  // The APK is served to signed-in people, so the download needs the bearer
+  // token: Filesystem.downloadFile is a plain request and does not go through
+  // the axios client, so we attach it ourselves (otherwise the server returns
+  // a login page that gets saved as a bogus ".apk" and the install silently fails).
+  const token = tokenStore.get();
   const { path } = await Filesystem.downloadFile({
     url: safeDownloadUrl(release.download_url),
     path: `updates/pilotask-${release.version_name ?? "latest"}.apk`,
     directory: Directory.Cache,
     recursive: true,
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
   });
 
   const uri = path ? (path.startsWith("file:") || path.startsWith("content:") ? path : `file://${path}`) : null;
-  if (uri) await Share.share({ title: `Pilotask ${release.version_name ?? ""}`.trim(), files: [uri] }).catch(() => undefined);
+  if (!uri) throw new Error("download-failed");
+  // Hand the APK to the system installer through the share sheet
+  // ("Open with…" → Package installer). The OS runs the actual install.
+  await Share.share({ title: `Pilotask ${release.version_name ?? ""}`.trim(), files: [uri] });
 }

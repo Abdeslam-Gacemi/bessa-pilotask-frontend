@@ -864,6 +864,7 @@
   "appUpdate": {
     "title": "Mise à jour disponible",
     "message": "La version {version} est prête. Mettre à jour maintenant ?",
-    "update": "Mettre à jour"
+    "update": "Mettre à jour",
+    "failed": "Échec du téléchargement. Veuillez réessayer."
   }
 }

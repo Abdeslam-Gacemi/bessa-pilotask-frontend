@@ -864,6 +864,7 @@
   "appUpdate": {
     "title": "Update available",
     "message": "Version {version} is ready. Update now?",
-    "update": "Update"
+    "update": "Update",
+    "failed": "Download failed. Please try again."
   }
 }
