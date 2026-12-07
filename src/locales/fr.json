@@ -371,6 +371,8 @@
     "subtitle": "Toutes les actions : connexions, consultations et modifications.",
     "empty": "Aucune activité pour le moment.",
     "loadMore": "Charger plus",
+    "today": "Aujourd'hui",
+    "yesterday": "Hier",
     "allEvents": "Tous les événements",
     "allUsers": "Tout le monde",
     "someone": "Quelqu'un",

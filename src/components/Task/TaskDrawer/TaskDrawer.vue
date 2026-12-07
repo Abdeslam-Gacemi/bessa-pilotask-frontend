@@ -366,7 +366,7 @@ async function archive(): Promise<void> {
           ]"
         />
         <CommentThread v-if="tab === 'comments'" ref="commentThread" :task="task" @changed="(n) => task && (task.comments_count = n)" />
-        <ActivityFeed v-else ref="activityFeed" :loader="activityLoader" />
+        <ActivityFeed v-else ref="activityFeed" :loader="activityLoader" context="task" />
       </section>
     </article>
 

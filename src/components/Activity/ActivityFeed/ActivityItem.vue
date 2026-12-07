@@ -24,8 +24,11 @@ import { statusName } from "@/domain/statusName";
 import type { Icon } from "@/plugins/icons";
 import type { ActivityEvent, ActivityLog, StatusCategory } from "@/types/models";
 
-/** One human sentence per activity entry, with the changed fields underneath. */
-const props = defineProps<{ log: ActivityLog; showContext?: boolean }>();
+/**
+ * One entry in the activity timeline: an event node on the rail, then a human
+ * sentence with the status move, the quoted comment, or the changed fields.
+ */
+const props = defineProps<{ log: ActivityLog; showContext?: boolean; hideSubject?: boolean }>();
 const { t, te } = useI18n();
 const { fmt } = useDates();
 
@@ -48,11 +51,24 @@ const ICONS: Record<ActivityEvent, { icon: Icon; tone: string }> = {
   observer_removed: { icon: ViewIcon, tone: "bg-surface-3 text-muted" },
 };
 
+// Soft chip colours for a status pill, by its category (custom statuses fall back).
+const CATEGORY_TONE: Record<StatusCategory, string> = {
+  todo: "bg-surface-3 text-muted",
+  in_progress: "bg-primary-soft text-primary",
+  done: "bg-success-soft text-success",
+  canceled: "bg-danger-soft text-danger",
+};
+const tone = (category?: StatusCategory | null) => (category ? CATEGORY_TONE[category] : "bg-surface-3 text-muted");
+
 const visual = computed(() => ICONS[props.log.event] ?? ICONS.updated);
 const actor = computed(() => props.log.user?.name ?? props.log.properties.email ?? t("activity.someone"));
 const verb = computed(() => t(`activity.events.${props.log.event}`, { name: props.log.properties.user?.name ?? "" }));
-const subject = computed(() => (props.log.subject_type && te(`activity.subjects.${props.log.subject_type}`) ? t(`activity.subjects.${props.log.subject_type}`) : ""));
-const label = computed(() => props.log.properties.label as string | undefined);
+const subject = computed(() =>
+  props.hideSubject || !props.log.subject_type || !te(`activity.subjects.${props.log.subject_type}`)
+    ? ""
+    : t(`activity.subjects.${props.log.subject_type}`),
+);
+const label = computed(() => (props.hideSubject ? undefined : (props.log.properties.label as string | undefined)));
 
 function display(value: unknown): string {
   if (value === null || value === undefined || value === "") return "∅";
@@ -73,39 +89,53 @@ const changes = computed(() => {
 
 const transition = computed(() => {
   const p = props.log.properties as { from?: { name: string; category?: StatusCategory | null }; to?: { name: string; category?: StatusCategory | null } };
-  return p.from && p.to ? `${statusName(p.from)} ${flowArrow()} ${statusName(p.to)}` : null;
+  return p.from && p.to ? p : null;
 });
+const statusDeleted = computed(() => props.log.properties.reason === "status_deleted");
 </script>
 
 <template>
-  <li class="flex gap-3 py-3">
-    <div class="relative">
-      <PtAvatar v-if="log.user" :name="log.user.name" :src="log.user.avatar_url" :size="34" />
-      <span v-else class="grid size-[34px] place-items-center rounded-full bg-surface-3 text-muted">?</span>
-      <span class="absolute -end-1 -bottom-1 grid size-5 place-items-center rounded-full ring-2 ring-surface" :class="visual.tone">
-        <PtIcon :icon="visual.icon" :size="11" :stroke="2.2" />
-      </span>
+  <li class="relative flex gap-3 pb-5 last:pb-0">
+    <!-- Event node: sits on the rail; the ring punches a clean hole through the line. -->
+    <div class="relative z-10 grid size-8 shrink-0 place-items-center rounded-full ring-4 ring-surface" :class="visual.tone">
+      <PtIcon :icon="visual.icon" :size="15" :stroke="2.2" />
     </div>
-    <div class="min-w-0 flex-1">
+
+    <div class="min-w-0 flex-1 pt-1">
       <p class="text-sm leading-snug">
-        <span class="font-bold">{{ actor }}</span>
+        <PtAvatar v-if="log.user" :name="log.user.name" :src="log.user.avatar_url" :size="18" class="me-1 -mt-0.5 inline-block align-middle" />
+        <span class="font-semibold">{{ actor }}</span>
         {{ " " }}<span class="text-muted">{{ verb }}</span>
         <template v-if="subject"> {{ subject }}</template>
         <span v-if="label" class="font-semibold"> « {{ label }} »</span>
       </p>
-      <p v-if="transition" class="mt-1 text-xs font-semibold text-muted">
-        {{ transition }}
-        <span v-if="log.properties.reason === 'status_deleted'" class="ms-1 rounded-full bg-warning-soft px-2 py-0.5 text-[10px] text-warning">{{ $t("activity.reasons.status_deleted") }}</span>
+
+      <!-- Status move: two category-coloured pills with an arrow. -->
+      <div v-if="transition" class="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-semibold">
+        <span class="rounded-full px-2 py-0.5" :class="tone(transition.from!.category)">{{ statusName(transition.from) }}</span>
+        <span class="text-subtle">{{ flowArrow() }}</span>
+        <span class="rounded-full px-2 py-0.5" :class="tone(transition.to!.category)">{{ statusName(transition.to) }}</span>
+        <span v-if="statusDeleted" class="rounded-full bg-warning-soft px-2 py-0.5 text-[10px] font-semibold text-warning">{{ $t("activity.reasons.status_deleted") }}</span>
+      </div>
+
+      <!-- Quoted comment excerpt. -->
+      <p v-if="log.properties.excerpt" class="mt-2 border-s-2 border-line ps-2.5 text-xs leading-relaxed text-muted italic">
+        {{ log.properties.excerpt }}
       </p>
-      <p v-if="log.properties.excerpt" class="mt-1 line-clamp-2 text-xs text-muted">“{{ log.properties.excerpt }}”</p>
-      <ul v-if="changes.length" class="mt-1.5 flex flex-col gap-1">
-        <li v-for="change in changes" :key="change.field" class="rounded-lg bg-surface-2 px-2.5 py-1.5 text-xs text-muted">
-          {{ $t("activity.changed", change) }}
+
+      <!-- Field-by-field diff: old (struck through) → new (highlighted). -->
+      <ul v-if="changes.length" class="mt-2 flex flex-col gap-1.5">
+        <li v-for="change in changes" :key="change.field" class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
+          <span class="font-semibold text-fg">{{ change.field }}</span>
+          <span class="text-subtle line-through decoration-line">{{ change.from }}</span>
+          <span class="text-subtle">{{ flowArrow() }}</span>
+          <span class="rounded-md bg-surface-2 px-1.5 py-0.5 font-medium text-fg">{{ change.to }}</span>
         </li>
       </ul>
-      <p class="mt-1 flex flex-wrap gap-x-2 text-[11px] text-subtle">
+
+      <p class="mt-1.5 flex flex-wrap items-center gap-x-2 text-[11px] text-subtle">
         <time :datetime="log.created_at" :title="fmt.dateTime(log.created_at)">{{ fmt.relative(log.created_at) }}</time>
-        <span v-if="log.ip_address">· {{ log.ip_address }}</span>
+        <span v-if="showContext && log.ip_address">· {{ log.ip_address }}</span>
       </p>
     </div>
   </li>
