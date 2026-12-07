@@ -124,8 +124,28 @@ const form = ref({ type_id: null as number | null, summary: "", due_on: "" as st
 const fieldErrors = ref<{ phone?: string; email?: string }>({});
 
 const selectedType = computed(() => types.value.find((type) => type.id === form.value.type_id));
-const needsPhone = computed(() => selectedType.value?.fields?.includes("phone") ?? false);
-const needsEmail = computed(() => selectedType.value?.fields?.includes("email") ?? false);
+
+/**
+ * Which contact fields a type collects. Prefer the explicit `fields`, fall
+ * back to `kind`, and as a last resort read the name / icon — so a "Call" or
+ * "E-mail" type still shows its field even if the API omits `fields`/`kind`.
+ */
+function contactFields(type?: ActionType): string[] {
+  if (!type) return [];
+  const raw = type.fields as unknown;
+  const explicit = Array.isArray(raw) ? raw.map(String) : typeof raw === "string" ? raw.split(/[,\s]+/).filter(Boolean) : [];
+  if (explicit.length) return explicit;
+  if (type.kind === "phone") return ["phone"];
+  if (type.kind === "email") return ["email"];
+  const hint = `${type.category ?? ""} ${type.name ?? ""} ${type.icon ?? ""}`.toLowerCase();
+  const out: string[] = [];
+  if (/phone|call|appel|téléph|telef|fa-phone/.test(hint)) out.push("phone");
+  if (/mail|email|courriel|fa-envelope/.test(hint)) out.push("email");
+  return out;
+}
+
+const needsPhone = computed(() => contactFields(selectedType.value).includes("phone"));
+const needsEmail = computed(() => contactFields(selectedType.value).includes("email"));
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** A plausible phone: a leading +/digit then 6–14 more digits, spaces and separators allowed. */
