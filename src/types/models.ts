@@ -283,6 +283,10 @@ export interface ActionType {
   delay_count?: number;
   delay_unit?: string;
   decoration: string | null;
+  /** What the type is for; drives the contact fields and call-to-action. */
+  kind?: "phone" | "email" | "meeting" | "document" | "default";
+  /** Contact fields this type collects, e.g. `["phone"]` or `["email"]`. */
+  fields?: string[];
 }
 
 /**
@@ -309,6 +313,14 @@ export interface TaskAction {
   created_at: string | null;
   updated_at: string | null;
   odoo_url?: string;
+  /** Formatted phone for display (e.g. `+213 550 12 34 56`); `null` if unused. */
+  phone?: string | null;
+  /** `tel:` link for the Call button; `null` if unused. */
+  phone_url?: string | null;
+  /** E-mail for display; `null` if unused. */
+  email?: string | null;
+  /** `mailto:` link for the Write button; `null` if unused. */
+  email_url?: string | null;
   can?: { update: boolean; done: boolean; delete: boolean };
 }
 
@@ -319,6 +331,10 @@ export interface TaskActionInput {
   note?: string | null;
   due_on?: string | null;
   user_id?: number;
+  /** Free-text phone (`0550 12 34 56`); the server formats it. */
+  phone?: string | null;
+  /** Free-text e-mail; the server validates it. */
+  email?: string | null;
 }
 
 export interface AppNotification {

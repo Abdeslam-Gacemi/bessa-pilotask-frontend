@@ -53,13 +53,17 @@ function applyProjects(changes: Changes): void {
 async function poll(): Promise<void> {
   if (!current.value || inFlight) return;
   inFlight = true;
+  // The endpoint requires a timestamp even on the first call; seed it with the
+  // phone's clock just this once (the screen already holds fresh data, so we
+  // only want what moves after now). Every later call echoes the server clock.
+  const since = lastCall ?? new Date().toISOString();
   try {
     const { changes, serverTime } = await changesApi.poll({
       open_type: current.value.type,
       open_id: current.value.id,
-      last_call_timestamp: lastCall ?? undefined,
+      last_call_timestamp: since,
     });
-    if (serverTime) lastCall = serverTime;
+    lastCall = serverTime ?? since;
     applyProjects(changes);
     changed.trigger(changes);
   } catch {

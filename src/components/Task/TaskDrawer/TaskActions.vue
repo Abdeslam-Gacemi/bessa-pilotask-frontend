@@ -17,6 +17,7 @@ import PtIcon from "@/components/ui/PtIcon.vue";
 import PtIconButton from "@/components/ui/PtIconButton.vue";
 import PtSkeleton from "@/components/ui/PtSkeleton.vue";
 import { actionTypesApi, actionsApi } from "@/api/endpoints";
+import { ApiError } from "@/api/client";
 import { useApiError } from "@/composables/useApiError";
 import { useConfirm } from "@/composables/useConfirm";
 import { useDates } from "@/composables/useDates";
@@ -25,7 +26,7 @@ import { haptics } from "@/services/haptics";
 import { useSessionStore } from "@/stores/session";
 import type { ManipulateType } from "dayjs";
 import type { Icon } from "@/plugins/icons";
-import type { ActionType, Task, TaskAction } from "@/types/models";
+import type { ActionType, Task, TaskAction, TaskActionInput } from "@/types/models";
 
 /**
  * A task's scheduled "actions" (Odoo `mail.activity`): personal reminders an
@@ -118,7 +119,26 @@ const composerOpen = ref(false);
 const editingId = ref<number | null>(null);
 const saving = ref(false);
 const summaryTouched = ref(false);
-const form = ref({ type_id: null as number | null, summary: "", due_on: "" as string, note: "" });
+const form = ref({ type_id: null as number | null, summary: "", due_on: "" as string, note: "", phone: "", email: "" });
+/** Field-level messages, from client validation or a 422 from the server. */
+const fieldErrors = ref<{ phone?: string; email?: string }>({});
+
+const selectedType = computed(() => types.value.find((type) => type.id === form.value.type_id));
+const needsPhone = computed(() => selectedType.value?.fields?.includes("phone") ?? false);
+const needsEmail = computed(() => selectedType.value?.fields?.includes("email") ?? false);
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** A plausible phone: a leading +/digit then 6–14 more digits, spaces and separators allowed. */
+const PHONE_RE = /^\+?[\d][\d\s().-]{5,}$/;
+
+/** Local check before hitting the server; the server has the final say (422). */
+function validate(): boolean {
+  const next: { phone?: string; email?: string } = {};
+  if (needsPhone.value && form.value.phone.trim() && !PHONE_RE.test(form.value.phone.trim())) next.phone = t("actions.invalidPhone");
+  if (needsEmail.value && form.value.email.trim() && !EMAIL_RE.test(form.value.email.trim())) next.email = t("actions.invalidEmail");
+  fieldErrors.value = next;
+  return !next.phone && !next.email;
+}
 
 const canSave = computed(() => !saving.value && !!form.value.type_id && form.value.summary.trim().length > 0);
 
@@ -141,12 +161,15 @@ function pickType(type: ActionType): void {
 function openAdd(): void {
   editingId.value = null;
   summaryTouched.value = false;
+  fieldErrors.value = {};
   const first = types.value[0];
   form.value = {
     type_id: first?.id ?? null,
     summary: first?.summary ?? "",
     due_on: first ? delayDue(first) : dayjs().format("YYYY-MM-DD"),
     note: "",
+    phone: "",
+    email: "",
   };
   composerOpen.value = true;
 }
@@ -154,11 +177,14 @@ function openAdd(): void {
 function openEdit(action: TaskAction): void {
   editingId.value = action.id;
   summaryTouched.value = true;
+  fieldErrors.value = {};
   form.value = {
     type_id: action.type_id ?? action.type?.id ?? null,
     summary: action.summary ?? "",
     due_on: action.due_on ?? "",
     note: hasNote(action.note) ? stripTags(action.note!) : "",
+    phone: action.phone ?? "",
+    email: action.email ?? "",
   };
   composerOpen.value = true;
 }
@@ -166,6 +192,7 @@ function openEdit(action: TaskAction): void {
 function closeComposer(): void {
   composerOpen.value = false;
   editingId.value = null;
+  fieldErrors.value = {};
 }
 
 /** Quick due-date chips in the composer. */
@@ -180,13 +207,17 @@ function setDue(preset: "today" | "tomorrow" | "week" | null): void {
 const stripTags = (html: string) => html.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim();
 
 async function submit(): Promise<void> {
-  if (!canSave.value || !form.value.type_id) return;
+  if (!canSave.value || !form.value.type_id || !validate()) return;
   saving.value = true;
-  const payload = {
+  // Send a contact field only when the type uses it and it was filled; an empty
+  // one lets the server propose a value from the task's contact.
+  const payload: TaskActionInput = {
     type_id: form.value.type_id,
     summary: form.value.summary.trim(),
     note: form.value.note.trim() || null,
     due_on: form.value.due_on || null,
+    ...(needsPhone.value && form.value.phone.trim() ? { phone: form.value.phone.trim() } : {}),
+    ...(needsEmail.value && form.value.email.trim() ? { email: form.value.email.trim() } : {}),
   };
   try {
     if (editingId.value !== null) {
@@ -200,7 +231,13 @@ async function submit(): Promise<void> {
     haptics.success();
     closeComposer();
   } catch (error) {
-    errors.report(error);
+    // Surface field-level validation (phone/email) inline; report the rest.
+    if (error instanceof ApiError && error.status === 422 && (error.fields.phone || error.fields.email)) {
+      fieldErrors.value = { phone: error.fields.phone?.[0], email: error.fields.email?.[0] };
+      haptics.warning();
+    } else {
+      errors.report(error);
+    }
   } finally {
     saving.value = false;
   }
@@ -270,6 +307,41 @@ async function cancel(action: TaskAction): Promise<void> {
         </div>
 
         <input v-model="form.summary" class="pt-field" :placeholder="$t('actions.summaryPlaceholder')" @input="summaryTouched = true" />
+
+        <!-- Contact fields, only for types that use them (call / e-mail) -->
+        <div v-if="needsPhone">
+          <div class="relative">
+            <PtIcon :icon="Call02Icon" :size="16" class="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-muted" />
+            <input
+              v-model="form.phone"
+              type="tel"
+              inputmode="tel"
+              autocomplete="tel"
+              class="pt-field ps-10"
+              :class="fieldErrors.phone && 'border-danger! ring-danger/15! focus:border-danger!'"
+              :placeholder="$t('actions.phonePlaceholder')"
+              @input="fieldErrors.phone = undefined"
+            />
+          </div>
+          <p v-if="fieldErrors.phone" class="mt-1 ps-1 text-xs font-semibold text-danger">{{ fieldErrors.phone }}</p>
+        </div>
+
+        <div v-if="needsEmail">
+          <div class="relative">
+            <PtIcon :icon="Mail01Icon" :size="16" class="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-muted" />
+            <input
+              v-model="form.email"
+              type="email"
+              inputmode="email"
+              autocomplete="email"
+              class="pt-field ps-10"
+              :class="fieldErrors.email && 'border-danger! ring-danger/15! focus:border-danger!'"
+              :placeholder="$t('actions.emailPlaceholder')"
+              @input="fieldErrors.email = undefined"
+            />
+          </div>
+          <p v-if="fieldErrors.email" class="mt-1 ps-1 text-xs font-semibold text-danger">{{ fieldErrors.email }}</p>
+        </div>
 
         <div class="flex flex-wrap items-center gap-2">
           <input v-model="form.due_on" type="date" class="pt-field max-w-44" />
@@ -349,6 +421,24 @@ async function cancel(action: TaskAction): Promise<void> {
               <span v-if="action.type?.name && action.summary" class="text-xs text-subtle">{{ action.type.name }}</span>
             </div>
             <div v-if="hasNote(action.note)" v-media class="pt-prose mt-2 text-sm text-muted" v-html="action.note" />
+
+            <!-- Call-to-action: dial the number / open an e-mail, straight from the reminder -->
+            <div v-if="action.phone_url || action.email_url" class="mt-2.5 flex flex-wrap gap-2">
+              <a
+                v-if="action.phone_url"
+                :href="action.phone_url"
+                class="inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1.5 text-xs font-semibold text-fg ring-1 ring-line transition hover:bg-primary-soft hover:text-primary hover:ring-primary/25 active:scale-95"
+              >
+                <PtIcon :icon="Call02Icon" :size="15" />{{ action.phone || $t("actions.call") }}
+              </a>
+              <a
+                v-if="action.email_url"
+                :href="action.email_url"
+                class="inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1.5 text-xs font-semibold text-fg ring-1 ring-line transition hover:bg-primary-soft hover:text-primary hover:ring-primary/25 active:scale-95"
+              >
+                <PtIcon :icon="Mail01Icon" :size="15" />{{ action.email || $t("actions.sendEmail") }}
+              </a>
+            </div>
           </div>
         </li>
       </TransitionGroup>
