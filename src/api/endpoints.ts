@@ -1,11 +1,14 @@
 import { http } from "./client";
 import type {
+  ActionType,
   ActivityLog,
   AnalyticsReport,
   AnalyticsScopeType,
   AppNotification,
   Board,
   Changes,
+  TaskAction,
+  TaskActionInput,
   OpenType,
   AccessSettings,
   Comment,
@@ -226,6 +229,26 @@ export const commentsApi = {
   update: (id: number, body: string, mention_ids: number[], attachment_ids?: string[]) =>
     data(http.patch<Comment>(`/comments/${id}`, { body, mention_ids, attachment_ids })),
   remove: (id: number) => http.delete(`/comments/${id}`),
+};
+
+/**
+ * Scheduled "actions" on a task — Odoo `mail.activity` records. A task's
+ * assignees create their own reminders (call, e-mail, to-do…) with a due
+ * date; the owner is reminded on the day. Distinct from the audit trail
+ * exposed by `tasksApi.activity`.
+ */
+export const actionTypesApi = {
+  list: (o: CallOptions = {}) => data(http.get<ActionType[]>("/activity-types", o)),
+};
+
+export const actionsApi = {
+  list: (taskId: number, o: CallOptions = {}) => data(http.get<TaskAction[]>(`/tasks/${taskId}/activities`, o)),
+  create: (taskId: number, payload: TaskActionInput) => data(http.post<TaskAction>(`/tasks/${taskId}/activities`, payload)),
+  update: (id: number, payload: TaskActionInput) => data(http.patch<TaskAction>(`/activities/${id}`, payload)),
+  /** Cancel (delete) an action. */
+  remove: (id: number) => http.delete(`/activities/${id}`),
+  /** Mark done — Odoo logs a "done" message with the optional feedback. */
+  done: (id: number, feedback?: string) => http.post(`/activities/${id}/done`, feedback ? { feedback } : {}),
 };
 
 export const attachmentsApi = {

@@ -273,6 +273,54 @@ export interface ActivityLog {
   user_agent?: string | null;
 }
 
+/** An Odoo scheduled-activity type: call, e-mail, meeting, to-do… (`/activity-types`). */
+export interface ActionType {
+  id: number;
+  name: string;
+  icon: string | null;
+  category: string;
+  summary: string | null;
+  delay_count?: number;
+  delay_unit?: string;
+  decoration: string | null;
+}
+
+/**
+ * A scheduled "action" on a task (Odoo `mail.activity`): a personal to-do or
+ * reminder with a type and an optional due date. Shown in the task sheet's
+ * Actions tab; the person it belongs to is reminded on the due day.
+ */
+export interface TaskAction {
+  id: number;
+  task_id: number | null;
+  res_model?: string;
+  res_name?: string;
+  type_id: number | null;
+  type?: ActionType;
+  summary: string | null;
+  /** Rich-text note (HTML), sanitised server-side. */
+  note: string | null;
+  /** Due date (no time); drives the `state`. */
+  due_on: string | null;
+  state: "overdue" | "today" | "planned";
+  user_id: number | null;
+  user?: Pick<User, "id" | "name" | "avatar_url">;
+  created_by?: number;
+  created_at: string | null;
+  updated_at: string | null;
+  odoo_url?: string;
+  can?: { update: boolean; done: boolean; delete: boolean };
+}
+
+/** Payload to schedule or edit an action. `user_id` defaults to the caller. */
+export interface TaskActionInput {
+  type_id: number;
+  summary?: string;
+  note?: string | null;
+  due_on?: string | null;
+  user_id?: number;
+}
+
 export interface AppNotification {
   id: string;
   type: NotificationTopic;

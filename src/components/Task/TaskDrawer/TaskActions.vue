@@ -1,0 +1,357 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from "vue";
+import { useI18n } from "vue-i18n";
+import {
+  Add01Icon,
+  Call02Icon,
+  Cancel01Icon,
+  CheckmarkSquare03Icon,
+  Delete02Icon,
+  Mail01Icon,
+  PencilEdit02Icon,
+  Tick02Icon,
+  UserMultipleIcon,
+} from "@hugeicons/core-free-icons";
+import PtButton from "@/components/ui/PtButton.vue";
+import PtIcon from "@/components/ui/PtIcon.vue";
+import PtIconButton from "@/components/ui/PtIconButton.vue";
+import PtSkeleton from "@/components/ui/PtSkeleton.vue";
+import { actionTypesApi, actionsApi } from "@/api/endpoints";
+import { useApiError } from "@/composables/useApiError";
+import { useConfirm } from "@/composables/useConfirm";
+import { useDates } from "@/composables/useDates";
+import { useToast } from "@/composables/useToast";
+import { haptics } from "@/services/haptics";
+import { useSessionStore } from "@/stores/session";
+import type { ManipulateType } from "dayjs";
+import type { Icon } from "@/plugins/icons";
+import type { ActionType, Task, TaskAction } from "@/types/models";
+
+/**
+ * A task's scheduled "actions" (Odoo `mail.activity`): personal reminders an
+ * assignee gives themselves — a call to make, an e-mail to send, a to-do —
+ * each with a type and a due day. The person is reminded on the day. Shows
+ * only the signed-in person's own actions, grouped Overdue / Today / Planned.
+ */
+const props = defineProps<{ task: Task }>();
+const emit = defineEmits<{ count: [n: number] }>();
+
+const { t } = useI18n();
+const { dayjs } = useDates();
+const { confirm } = useConfirm();
+const toast = useToast();
+const errors = useApiError();
+const session = useSessionStore();
+
+const types = ref<ActionType[]>([]);
+const actions = ref<TaskAction[]>([]);
+const loading = ref(true);
+const busyId = ref<number | null>(null);
+
+/* ---------- loading ---------- */
+
+// Activity types rarely change within a session: fetch once and share.
+let typesPromise: Promise<ActionType[]> | null = null;
+const loadTypes = () => (typesPromise ??= actionTypesApi.list());
+
+onMounted(async () => {
+  try {
+    const [typeList, list] = await Promise.all([loadTypes(), actionsApi.list(props.task.id)]);
+    types.value = typeList;
+    actions.value = list;
+  } catch (error) {
+    errors.report(error);
+  } finally {
+    loading.value = false;
+  }
+});
+
+/* ---------- only my actions, grouped by urgency ---------- */
+
+const mine = computed(() => actions.value.filter((a) => a.user_id === session.user?.id));
+
+const groups = computed(() => {
+  const order: TaskAction["state"][] = ["overdue", "today", "planned"];
+  return order
+    .map((state) => ({
+      state,
+      items: mine.value
+        .filter((a) => a.state === state)
+        .sort((a, b) => (a.due_on ?? "9999").localeCompare(b.due_on ?? "9999")),
+    }))
+    .filter((group) => group.items.length);
+});
+
+const emitCount = () => emit("count", mine.value.length);
+
+/* ---------- type presentation ---------- */
+
+/** Map an Odoo activity type to a local icon via its category / fa-icon hint. */
+function typeIcon(type?: ActionType): Icon {
+  const hint = `${type?.category ?? ""} ${type?.icon ?? ""}`.toLowerCase();
+  if (/phone|call/.test(hint)) return Call02Icon;
+  if (/mail|envelope|email/.test(hint)) return Mail01Icon;
+  if (/meeting|calendar|users/.test(hint)) return UserMultipleIcon;
+  return CheckmarkSquare03Icon;
+}
+
+const STATE = {
+  overdue: { dot: "bg-danger", chip: "bg-danger-soft text-danger", ring: "border-danger/40" },
+  today: { dot: "bg-warning", chip: "bg-warning-soft text-warning", ring: "border-warning/50" },
+  planned: { dot: "bg-primary", chip: "bg-primary-soft text-primary", ring: "border-line" },
+} as const;
+
+/** Due-date wording for a chip: Today / Tomorrow / a date. */
+function dueText(action: TaskAction): string {
+  if (!action.due_on) return t("actions.noDue");
+  const due = dayjs(action.due_on);
+  if (due.isSame(dayjs(), "day")) return t("dates.dueToday");
+  if (due.isSame(dayjs().add(1, "day"), "day")) return t("dates.dueTomorrow");
+  return due.format(due.isSame(dayjs(), "year") ? "D MMM" : "D MMM YYYY");
+}
+
+const hasNote = (html: string | null | undefined) => !!html && html.replace(/<[^>]*>|&nbsp;/g, "").trim() !== "";
+
+/* ---------- composer (shared by add + edit) ---------- */
+
+const composerOpen = ref(false);
+const editingId = ref<number | null>(null);
+const saving = ref(false);
+const summaryTouched = ref(false);
+const form = ref({ type_id: null as number | null, summary: "", due_on: "" as string, note: "" });
+
+const canSave = computed(() => !saving.value && !!form.value.type_id && form.value.summary.trim().length > 0);
+
+/** Default due date from a type's configured delay (e.g. "3 days"). */
+function delayDue(type: ActionType): string {
+  const unit = (type.delay_unit ?? "days") as ManipulateType;
+  return dayjs().add(type.delay_count ?? 0, unit).format("YYYY-MM-DD");
+}
+
+function pickType(type: ActionType): void {
+  form.value.type_id = type.id;
+  // In add mode, borrow the type's suggested summary and lead time — like Odoo.
+  if (editingId.value === null) {
+    if (!summaryTouched.value) form.value.summary = type.summary || "";
+    if (!form.value.due_on) form.value.due_on = delayDue(type);
+  }
+  haptics.tap();
+}
+
+function openAdd(): void {
+  editingId.value = null;
+  summaryTouched.value = false;
+  const first = types.value[0];
+  form.value = {
+    type_id: first?.id ?? null,
+    summary: first?.summary ?? "",
+    due_on: first ? delayDue(first) : dayjs().format("YYYY-MM-DD"),
+    note: "",
+  };
+  composerOpen.value = true;
+}
+
+function openEdit(action: TaskAction): void {
+  editingId.value = action.id;
+  summaryTouched.value = true;
+  form.value = {
+    type_id: action.type_id ?? action.type?.id ?? null,
+    summary: action.summary ?? "",
+    due_on: action.due_on ?? "",
+    note: hasNote(action.note) ? stripTags(action.note!) : "",
+  };
+  composerOpen.value = true;
+}
+
+function closeComposer(): void {
+  composerOpen.value = false;
+  editingId.value = null;
+}
+
+/** Quick due-date chips in the composer. */
+function setDue(preset: "today" | "tomorrow" | "week" | null): void {
+  form.value.due_on = !preset
+    ? ""
+    : dayjs()
+        .add(preset === "tomorrow" ? 1 : preset === "week" ? 7 : 0, "day")
+        .format("YYYY-MM-DD");
+}
+
+const stripTags = (html: string) => html.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim();
+
+async function submit(): Promise<void> {
+  if (!canSave.value || !form.value.type_id) return;
+  saving.value = true;
+  const payload = {
+    type_id: form.value.type_id,
+    summary: form.value.summary.trim(),
+    note: form.value.note.trim() || null,
+    due_on: form.value.due_on || null,
+  };
+  try {
+    if (editingId.value !== null) {
+      const updated = await actionsApi.update(editingId.value, payload);
+      actions.value = actions.value.map((a) => (a.id === updated.id ? updated : a));
+    } else {
+      const created = await actionsApi.create(props.task.id, payload);
+      actions.value.unshift(created);
+      emitCount();
+    }
+    haptics.success();
+    closeComposer();
+  } catch (error) {
+    errors.report(error);
+  } finally {
+    saving.value = false;
+  }
+}
+
+/* ---------- row actions ---------- */
+
+async function markDone(action: TaskAction): Promise<void> {
+  if (busyId.value) return;
+  busyId.value = action.id;
+  try {
+    await actionsApi.done(action.id);
+    actions.value = actions.value.filter((a) => a.id !== action.id);
+    emitCount();
+    haptics.success();
+    toast.success(t("actions.markedDone"));
+  } catch (error) {
+    errors.report(error);
+  } finally {
+    busyId.value = null;
+  }
+}
+
+async function cancel(action: TaskAction): Promise<void> {
+  const ok = await confirm({
+    title: t("actions.cancelConfirm.title"),
+    message: t("actions.cancelConfirm.message"),
+    confirmLabel: t("actions.cancelConfirm.button"),
+    danger: true,
+    action: "delete",
+    run: () => actionsApi.remove(action.id),
+  });
+  if (!ok) return;
+  actions.value = actions.value.filter((a) => a.id !== action.id);
+  emitCount();
+}
+</script>
+
+<template>
+  <div class="flex flex-col gap-4">
+    <!-- Composer: collapsed trigger, or the open form -->
+    <Transition
+      mode="out-in"
+      enter-active-class="transition duration-150"
+      enter-from-class="opacity-0"
+      leave-active-class="transition duration-100"
+      leave-to-class="opacity-0"
+    >
+      <form v-if="composerOpen" class="flex flex-col gap-3 rounded-(--radius-card) border border-line bg-surface-2/60 p-3.5" @submit.prevent="submit">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold">{{ editingId === null ? $t("actions.schedule") : $t("actions.edit") }}</h3>
+          <PtIconButton :icon="Cancel01Icon" :size="18" :label="$t('common.cancel')" @click="closeComposer" />
+        </div>
+
+        <!-- type picker -->
+        <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <button
+            v-for="type in types"
+            :key="type.id"
+            type="button"
+            class="flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition active:scale-95"
+            :class="form.type_id === type.id ? 'bg-primary-soft text-primary ring-1 ring-primary/25' : 'bg-surface-2 text-muted hover:bg-surface-3'"
+            @click="pickType(type)"
+          >
+            <PtIcon :icon="typeIcon(type)" :size="15" />{{ type.name }}
+          </button>
+        </div>
+
+        <input v-model="form.summary" class="pt-field" :placeholder="$t('actions.summaryPlaceholder')" @input="summaryTouched = true" />
+
+        <div class="flex flex-wrap items-center gap-2">
+          <input v-model="form.due_on" type="date" class="pt-field max-w-44" />
+          <div class="flex gap-1.5">
+            <button type="button" class="pt-chip" @click="setDue('today')">{{ $t("dates.dueToday") }}</button>
+            <button type="button" class="pt-chip" @click="setDue('tomorrow')">{{ $t("dates.dueTomorrow") }}</button>
+            <button type="button" class="pt-chip" @click="setDue('week')">{{ $t("actions.inAWeek") }}</button>
+          </div>
+        </div>
+
+        <textarea v-model="form.note" rows="2" class="pt-field resize-none" :placeholder="$t('actions.notePlaceholder')" />
+
+        <div class="flex items-center justify-end gap-2">
+          <PtButton size="sm" variant="ghost" @click="closeComposer">{{ $t("common.cancel") }}</PtButton>
+          <PtButton size="sm" :icon="editingId === null ? Add01Icon : undefined" :loading="saving" :disabled="!canSave" @click="submit">
+            {{ editingId === null ? $t("actions.add") : $t("common.save") }}
+          </PtButton>
+        </div>
+      </form>
+
+      <button
+        v-else
+        type="button"
+        class="flex w-full items-center justify-center gap-2 rounded-(--radius-card) border border-dashed border-line py-3 text-sm font-semibold text-muted transition hover:border-primary hover:bg-primary-soft/40 hover:text-primary active:scale-[0.99]"
+        @click="openAdd"
+      >
+        <PtIcon :icon="Add01Icon" :size="18" />{{ $t("actions.schedule") }}
+      </button>
+    </Transition>
+
+    <!-- loading -->
+    <div v-if="loading" class="flex flex-col gap-2">
+      <PtSkeleton class="h-16" />
+      <PtSkeleton class="h-16" />
+    </div>
+
+    <!-- empty -->
+    <div v-else-if="!mine.length && !composerOpen" class="flex flex-col items-center gap-2 py-8 text-center">
+      <span class="grid size-12 place-items-center rounded-full bg-surface-2 text-muted"><PtIcon :icon="CheckmarkSquare03Icon" :size="24" /></span>
+      <p class="text-sm font-semibold">{{ $t("actions.emptyTitle") }}</p>
+      <p class="max-w-64 text-xs text-muted">{{ $t("actions.emptyHint") }}</p>
+    </div>
+
+    <!-- grouped list -->
+    <section v-for="group in groups" :key="group.state" class="flex flex-col gap-2">
+      <h4 class="flex items-center gap-2 text-xs font-bold tracking-wide text-muted uppercase">
+        <span class="size-1.5 rounded-full" :class="STATE[group.state].dot" />
+        {{ $t(`actions.states.${group.state}`) }}
+        <span class="text-subtle">{{ group.items.length }}</span>
+      </h4>
+
+      <TransitionGroup tag="ul" class="flex flex-col gap-2" enter-active-class="transition duration-200" enter-from-class="opacity-0 -translate-y-1" leave-active-class="transition duration-150 absolute" leave-to-class="opacity-0 scale-95">
+        <li v-for="action in group.items" :key="action.id" class="group/row flex items-start gap-3 rounded-2xl bg-surface-2 p-3 transition">
+          <!-- checkbox-style mark-done -->
+          <button
+            type="button"
+            class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border-2 bg-surface transition hover:bg-primary-soft disabled:opacity-50"
+            :class="STATE[action.state].ring"
+            :disabled="(action.can && !action.can.done) || busyId === action.id"
+            :title="$t('actions.markDone')"
+            @click="markDone(action)"
+          >
+            <PtIcon :icon="Tick02Icon" :size="14" class="text-primary opacity-0 transition group-hover/row:opacity-100" />
+          </button>
+
+          <div class="min-w-0 flex-1">
+            <div class="flex items-start gap-2">
+              <PtIcon :icon="typeIcon(action.type)" :size="16" class="mt-0.5 shrink-0 text-muted" />
+              <span class="min-w-0 flex-1 text-sm font-semibold break-words">{{ action.summary || action.type?.name }}</span>
+              <div class="flex shrink-0 opacity-0 transition group-hover/row:opacity-100 focus-within:opacity-100 max-md:opacity-100">
+                <PtIconButton v-if="!action.can || action.can.update" :icon="PencilEdit02Icon" :size="15" :label="$t('common.edit')" @click="openEdit(action)" />
+                <PtIconButton v-if="!action.can || action.can.delete" :icon="Delete02Icon" :size="15" :label="$t('actions.cancelAction')" @click="cancel(action)" />
+              </div>
+            </div>
+            <div class="mt-1.5 flex flex-wrap items-center gap-2">
+              <span class="rounded-full px-2 py-0.5 text-[11px] font-semibold" :class="STATE[action.state].chip">{{ dueText(action) }}</span>
+              <span v-if="action.type?.name && action.summary" class="text-xs text-subtle">{{ action.type.name }}</span>
+            </div>
+            <div v-if="hasNote(action.note)" v-media class="pt-prose mt-2 text-sm text-muted" v-html="action.note" />
+          </div>
+        </li>
+      </TransitionGroup>
+    </section>
+  </div>
+</template>

@@ -366,6 +366,31 @@
     "shareFallback": "Sharing is not available here, the report was downloaded.",
     "teamLoadHint": "Open work per person in this scope. Tap someone for their own figures."
   },
+  "actions": {
+    "tab": "Actions",
+    "schedule": "Schedule an action",
+    "add": "Schedule",
+    "edit": "Edit action",
+    "summaryPlaceholder": "What needs doing?",
+    "notePlaceholder": "Add a note (optional)",
+    "noDue": "No date",
+    "inAWeek": "In a week",
+    "markDone": "Mark done",
+    "markedDone": "Action marked done",
+    "cancelAction": "Cancel action",
+    "emptyTitle": "No actions yet",
+    "emptyHint": "Schedule a reminder for yourself — a call to make, an e-mail to send, a to-do.",
+    "states": {
+      "overdue": "Overdue",
+      "today": "Today",
+      "planned": "Planned"
+    },
+    "cancelConfirm": {
+      "title": "Cancel this action?",
+      "message": "It will be removed from your list. This cannot be undone.",
+      "button": "Cancel action"
+    }
+  },
   "activity": {
     "title": "Activity log",
     "subtitle": "Every action: sign-ins, views and changes.",

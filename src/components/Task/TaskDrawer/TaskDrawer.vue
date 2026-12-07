@@ -29,6 +29,7 @@ import PtSheet from "@/components/ui/PtSheet.vue";
 import PtSkeleton from "@/components/ui/PtSkeleton.vue";
 import ActivityFeed from "@/components/Activity/ActivityFeed/ActivityFeed.vue";
 import CommentThread from "./CommentThread.vue";
+import TaskActions from "./TaskActions.vue";
 import PriorityChip from "../PriorityChip.vue";
 import TaskProgress from "../TaskProgress.vue";
 import TaskFormSheet from "../TaskFormSheet.vue";
@@ -72,7 +73,8 @@ const errors = useApiError();
 
 const request = useRequest();
 const task = ref<Task | null>(null);
-const tab = ref<"comments" | "activity">("comments");
+const tab = ref<"comments" | "actions" | "activity">("comments");
+const actionsCount = ref(0);
 const editing = ref(false);
 const commentThread = ref<InstanceType<typeof CommentThread> | null>(null);
 const activityFeed = ref<InstanceType<typeof ActivityFeed> | null>(null);
@@ -127,6 +129,7 @@ watch(
     task.value = null;
     pendingTask.value = null;
     tab.value = "comments";
+    actionsCount.value = 0;
     try {
       const result = await request.run((signal) => tasksApi.get(id, { signal }));
       if (result) task.value = result;
@@ -362,10 +365,12 @@ async function archive(): Promise<void> {
           class="mb-4"
           :options="[
             { value: 'comments', label: `${$t('tasks.comments')}${task.comments_count ? ` · ${task.comments_count}` : ''}` },
+            { value: 'actions', label: `${$t('actions.tab')}${actionsCount ? ` · ${actionsCount}` : ''}` },
             { value: 'activity', label: $t('tasks.activity') },
           ]"
         />
         <CommentThread v-if="tab === 'comments'" ref="commentThread" :task="task" @changed="(n) => task && (task.comments_count = n)" />
+        <TaskActions v-else-if="tab === 'actions'" :task="task" @count="(n) => (actionsCount = n)" />
         <ActivityFeed v-else ref="activityFeed" :loader="activityLoader" context="task" />
       </section>
     </article>

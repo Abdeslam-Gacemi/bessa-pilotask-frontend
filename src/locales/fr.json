@@ -366,6 +366,31 @@
     "shareFallback": "Le partage n'est pas disponible ici, le rapport a été téléchargé.",
     "teamLoadHint": "Travail ouvert par personne sur ce périmètre. Touchez une personne pour ses chiffres."
   },
+  "actions": {
+    "tab": "Actions",
+    "schedule": "Planifier une action",
+    "add": "Planifier",
+    "edit": "Modifier l'action",
+    "summaryPlaceholder": "Que faut-il faire ?",
+    "notePlaceholder": "Ajouter une note (facultatif)",
+    "noDue": "Sans date",
+    "inAWeek": "Dans une semaine",
+    "markDone": "Marquer comme fait",
+    "markedDone": "Action marquée comme faite",
+    "cancelAction": "Annuler l'action",
+    "emptyTitle": "Aucune action",
+    "emptyHint": "Planifiez un rappel pour vous — un appel à passer, un e-mail à envoyer, une tâche à faire.",
+    "states": {
+      "overdue": "En retard",
+      "today": "Aujourd'hui",
+      "planned": "Planifié"
+    },
+    "cancelConfirm": {
+      "title": "Annuler cette action ?",
+      "message": "Elle sera retirée de votre liste. Cette opération est irréversible.",
+      "button": "Annuler l'action"
+    }
+  },
   "activity": {
     "title": "Journal d'activité",
     "subtitle": "Toutes les actions : connexions, consultations et modifications.",
