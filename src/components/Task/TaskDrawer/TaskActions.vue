@@ -61,6 +61,7 @@ onMounted(async () => {
     const [typeList, list] = await Promise.all([loadTypes(), actionsApi.list(props.task.id)]);
     types.value = typeList;
     actions.value = list;
+    emitCount();
   } catch (error) {
     errors.report(error);
   } finally {
