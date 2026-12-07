@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
-import { Add01Icon, Folder01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, Folder01Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import PtAvatarStack from "@/components/ui/PtAvatarStack.vue";
 import PtButton from "@/components/ui/PtButton.vue";
 import PtIconButton from "@/components/ui/PtIconButton.vue";
@@ -28,8 +28,12 @@ const loading = request.loading;
 const { filters, reset } = useFilters(emptyProjectFilters);
 const archived = computed(() => filters.archived);
 const showFilters = ref(false);
+const search = ref("");
 const filterCount = computed(() => countProjectFilters(filters));
-const visible = computed(() => projects.value.filter((p) => matchProject(p, filters)));
+const visible = computed(() => {
+  const q = search.value.trim().toLowerCase();
+  return projects.value.filter((p) => matchProject(p, filters) && (!q || p.name.toLowerCase().includes(q)));
+});
 const access = useAccess();
 // Filter by project manager (workspace managers only).
 const managers = computed(() => (access.canManage.value ? uniqueUsers(projects.value.map((p) => p.managers)) : []));
@@ -57,11 +61,16 @@ onMounted(() => {
 <template>
   <div class="flex flex-col gap-6">
     <header class="flex flex-wrap items-center gap-3">
-      <div class="flex-1">
-        <h1 class="text-3xl font-bold">{{ $t("projects.title") }}</h1>
+      <h1 class="order-1 flex-1 text-3xl font-bold lg:flex-none">{{ $t("projects.title") }}</h1>
+      <PtIconButton v-if="session.canManage" :icon="Add01Icon" variant="ink" class="order-2 lg:order-3" :label="$t('projects.new')" @click="creating = true" />
+      <!-- Own line on phones and tablets; inline, pushed right, on desktop. -->
+      <div class="order-3 flex w-full items-center gap-3 lg:order-2 lg:ms-auto lg:w-auto">
+        <div class="relative flex-1 lg:w-64 lg:flex-none">
+          <PtIcon :icon="Search01Icon" :size="16" class="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-subtle" />
+          <input v-model="search" class="pt-field h-10 w-full rounded-full bg-surface py-2 ps-10" :placeholder="$t('projects.searchPlaceholder')" />
+        </div>
+        <FilterButton class="h-10 shrink-0" :count="filterCount" @click="showFilters = true" />
       </div>
-      <FilterButton class="h-10" :count="filterCount" @click="showFilters = true" />
-      <PtIconButton v-if="session.canManage" :icon="Add01Icon" variant="ink" :label="$t('projects.new')" @click="creating = true" />
     </header>
 
     <div v-if="loading" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"><PtSkeleton v-for="i in 6" :key="i" class="h-48" /></div>

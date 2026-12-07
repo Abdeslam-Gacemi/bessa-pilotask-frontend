@@ -173,6 +173,7 @@
   },
   "projects": {
     "title": "Projets",
+    "searchPlaceholder": "Rechercher un projet…",
     "new": "Nouveau projet",
     "edit": "Modifier le projet",
     "name": "Nom du projet",
@@ -195,6 +196,7 @@
   },
   "boards": {
     "title": "Tableaux",
+    "searchPlaceholder": "Rechercher un tableau…",
     "new": "Nouveau tableau",
     "edit": "Modifier le tableau",
     "name": "Nom du tableau",

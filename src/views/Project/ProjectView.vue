@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { Add01Icon, Analytics01Icon, Archive01Icon, Delete02Icon, DashboardSquare01Icon, MoreHorizontalIcon, PencilEdit02Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, Analytics01Icon, Archive01Icon, Delete02Icon, DashboardSquare01Icon, MoreHorizontalIcon, PencilEdit02Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import PtAvatarStack from "@/components/ui/PtAvatarStack.vue";
 import PtEmpty from "@/components/ui/PtEmpty.vue";
 import PtIcon from "@/components/ui/PtIcon.vue";
@@ -11,6 +11,8 @@ import PtMenuItem from "@/components/ui/PtMenuItem.vue";
 import PtPopover from "@/components/ui/PtPopover.vue";
 import PtProgress from "@/components/ui/PtProgress.vue";
 import PtSkeleton from "@/components/ui/PtSkeleton.vue";
+import PtSwitch from "@/components/ui/PtSwitch.vue";
+import FilterButton from "@/components/Filter/FilterButton.vue";
 import BoardFormSheet from "@/components/Project/BoardFormSheet.vue";
 import ProjectFormSheet from "@/components/Project/ProjectFormSheet.vue";
 import { projectsApi } from "@/api/endpoints";
@@ -38,6 +40,12 @@ const addingBoard = ref(false);
 const menu = ref(false);
 // Show the project's archived tables alongside the live ones (managers only).
 const showArchivedBoards = ref(false);
+const boardSearch = ref("");
+const boardFilterOpen = ref(false);
+const visibleBoards = computed(() => {
+  const q = boardSearch.value.trim().toLowerCase();
+  return (project.value?.boards ?? []).filter((b) => !q || b.name.toLowerCase().includes(q));
+});
 
 async function load(): Promise<void> {
   project.value = null;
@@ -186,26 +194,31 @@ onMounted(load);
     </header>
 
     <section>
-      <div class="mb-3 flex items-center justify-between gap-2">
-        <h2 class="text-xl font-bold">{{ $t("boards.title") }}</h2>
-        <div class="flex items-center gap-2">
-          <button
-            v-if="project.can?.manage"
-            type="button"
-            class="h-9 rounded-full border px-3.5 text-xs font-semibold transition"
-            :class="showArchivedBoards ? 'border-ink bg-ink text-on-ink' : 'border-line bg-surface hover:bg-surface-2'"
-            :aria-pressed="showArchivedBoards"
-            @click="showArchivedBoards = !showArchivedBoards"
-          >
-            {{ $t("projects.showArchived") }}
-          </button>
-          <PtIconButton v-if="project.can?.manage" :icon="Add01Icon" variant="ink" :label="$t('boards.new')" @click="addingBoard = true" />
+      <div class="mb-3 flex flex-wrap items-center gap-2">
+        <h2 class="order-1 flex-1 text-xl font-bold lg:flex-none">{{ $t("boards.title") }}</h2>
+        <PtIconButton v-if="project.can?.manage" :icon="Add01Icon" variant="ink" class="order-2 lg:order-3" :label="$t('boards.new')" @click="addingBoard = true" />
+        <!-- Own line on phones and tablets; inline, pushed right, on desktop. -->
+        <div class="order-3 flex w-full items-center gap-2 lg:order-2 lg:ms-auto lg:w-auto">
+          <div class="relative flex-1 lg:w-60 lg:flex-none">
+            <PtIcon :icon="Search01Icon" :size="16" class="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-subtle" />
+            <input v-model="boardSearch" class="pt-field h-9 w-full rounded-full bg-surface py-2 ps-10" :placeholder="$t('boards.searchPlaceholder')" />
+          </div>
+          <PtPopover v-if="project.can?.manage" v-model="boardFilterOpen" align="end" width="15rem">
+            <template #trigger="{ toggle }">
+              <FilterButton class="shrink-0" :count="showArchivedBoards ? 1 : 0" @click="toggle" />
+            </template>
+            <label class="flex cursor-pointer items-center justify-between gap-3 px-1 py-1 text-sm font-semibold">
+              {{ $t("projects.showArchived") }}
+              <PtSwitch v-model="showArchivedBoards" />
+            </label>
+          </PtPopover>
         </div>
       </div>
       <PtEmpty v-if="!project.boards?.length" :icon="DashboardSquare01Icon" :title="$t('boards.empty')" :hint="$t('boards.emptyHint')" />
+      <PtEmpty v-else-if="!visibleBoards.length" :icon="DashboardSquare01Icon" :title="$t('filters.empty')" />
       <div v-else class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <RouterLink
-          v-for="(board, i) in project.boards"
+          v-for="(board, i) in visibleBoards"
           :key="board.id"
           v-stagger="i + 1"
           :to="`/boards/${board.id}`"
