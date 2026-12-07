@@ -226,6 +226,9 @@
 /* Rich text produced by the editor (descriptions, comments). */
 .pt-prose {
   @apply text-sm leading-relaxed text-fg;
+  /* Break long unbreakable strings (URLs, query strings, tokens) instead of
+     overflowing the container — especially inside the narrow task sheet on mobile. */
+  overflow-wrap: anywhere;
 }
 .pt-prose p {
   @apply my-1.5;
@@ -250,6 +253,7 @@
 }
 .pt-prose code {
   @apply rounded-md bg-surface-3 px-1.5 py-0.5 text-[0.8em];
+  overflow-wrap: anywhere;
 }
 .pt-prose pre {
   @apply my-2 overflow-x-auto rounded-xl bg-ink p-3 text-on-ink;

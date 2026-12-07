@@ -262,7 +262,7 @@ async function archive(): Promise<void> {
         <span class="shrink-0 underline">{{ $t("sync.refresh") }}</span>
       </button>
 
-      <h1 class="text-2xl leading-tight font-bold">{{ task.title }}</h1>
+      <h1 class="text-2xl leading-tight font-bold break-words">{{ task.title }}</h1>
 
       <div v-if="task.archived_at" class="flex items-center gap-2 rounded-(--radius-card) bg-warning-soft p-3 text-sm font-semibold text-warning">
         <PtIcon :icon="Archive01Icon" :size="18" />{{ $t("tasks.archivedBanner") }}
