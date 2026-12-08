@@ -24,6 +24,8 @@ const { saveSoon, saving } = useProfileSave();
 
 const TOPICS = computed<NotificationTopic[]>(() => [
   "task_assigned",
+  "activity_assigned",
+  "activity_done",
   "observed",
   "mentioned",
   "deadline_approaching",

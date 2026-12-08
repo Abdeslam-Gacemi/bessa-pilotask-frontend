@@ -15,7 +15,11 @@ export type NotificationTopic =
   | "mentioned"
   | "commented"
   | "item_changed"
-  | "observed";
+  | "observed"
+  /** Someone scheduled (or reassigned) an Odoo activity to you. */
+  | "activity_assigned"
+  /** Someone completed an activity you had scheduled. */
+  | "activity_done";
 export type ReportFrequency = "daily" | "weekly" | "monthly";
 export type ReportPreferences = Partial<Record<ReportFrequency, boolean>>;
 export type NotificationPreferences = Partial<Record<NotificationTopic, { mail?: boolean; push?: boolean }>>;
@@ -335,6 +339,25 @@ export interface TaskActionInput {
   phone?: string | null;
   /** Free-text e-mail; the server validates it. */
   email?: string | null;
+}
+
+/**
+ * One entry on the calendar (`/api/calendar`): either a task spanning
+ * start→end, or a scheduled activity (all-day, on its due date). `key` is
+ * unique across the list — a task and an activity can share an `id`.
+ */
+export interface CalendarItem {
+  type: "task" | "activity";
+  id: number;
+  key: string;
+  title: string;
+  start: string;
+  end: string;
+  all_day: boolean;
+  /** Server-chosen colour (activities: red overdue, orange today, green planned). */
+  color: string;
+  task: Task | null;
+  activity: TaskAction | null;
 }
 
 export interface AppNotification {

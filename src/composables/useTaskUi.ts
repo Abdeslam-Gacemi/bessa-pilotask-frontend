@@ -9,6 +9,8 @@ import type { Board, Task } from "@/types/models";
 const state = reactive({
   drawerOpen: false,
   taskId: null as number | null,
+  /** Which tab the drawer should open on (e.g. from an activity notification). */
+  drawerTab: null as "comments" | "actions" | "activity" | null,
   formOpen: false,
   formBoard: null as Board | null,
   formStatusId: null as number | null,
@@ -23,8 +25,9 @@ const changed = createEventHook<{ type: "saved"; task: Task } | { type: "deleted
 export function useTaskUi() {
   return {
     state,
-    openTask(id: number): void {
+    openTask(id: number, tab: "comments" | "actions" | "activity" | null = null): void {
       state.taskId = id;
+      state.drawerTab = tab;
       state.drawerOpen = true;
     },
     createTask(options: { board?: Board | null; statusId?: number | null; due?: string | null } = {}): void {

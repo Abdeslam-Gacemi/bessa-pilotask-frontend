@@ -544,6 +544,8 @@
     "topics": {
       "task_created": "Nouvelle tâche dans mes projets",
       "task_assigned": "Tâche qui m'est assignée",
+      "activity_assigned": "Action planifiée pour moi",
+      "activity_done": "Action que j'ai planifiée terminée",
       "deadline_approaching": "Échéance proche",
       "task_completed": "Tâche terminée",
       "status_changed": "Changement de statut",

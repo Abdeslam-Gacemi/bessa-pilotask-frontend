@@ -544,6 +544,8 @@
     "topics": {
       "task_created": "مهمة جديدة في مشاريعي",
       "task_assigned": "مهمة أُسندت إليّ",
+      "activity_assigned": "إجراء مُجدوَل لي",
+      "activity_done": "إجراء جدولتُه تم إنجازه",
       "deadline_approaching": "اقتراب الموعد النهائي",
       "task_completed": "إنجاز مهمة",
       "status_changed": "تغيير الحالة",

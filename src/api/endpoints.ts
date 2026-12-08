@@ -6,6 +6,7 @@ import type {
   AnalyticsScopeType,
   AppNotification,
   Board,
+  CalendarItem,
   Changes,
   TaskAction,
   TaskActionInput,
@@ -249,6 +250,18 @@ export const actionsApi = {
   remove: (id: number) => http.delete(`/activities/${id}`),
   /** Mark done — Odoo logs a "done" message with the optional feedback. */
   done: (id: number, feedback?: string) => http.post(`/activities/${id}/done`, feedback ? { feedback } : {}),
+};
+
+export type CalendarQuery = TaskQuery & { from: string; to: string; tasks?: 0 | 1; activities?: 0 | 1 };
+
+/**
+ * Tasks and scheduled activities for a date range, in one list. The response is
+ * `{ data, meta }`, so read `data` directly rather than through the envelope
+ * helper. Accepts the same filters as `/tasks`.
+ */
+export const calendarApi = {
+  list: (params: CalendarQuery, o: CallOptions = {}): Promise<CalendarItem[]> =>
+    http.get<{ data: CalendarItem[] }>("/calendar", { params, ...o }).then((response) => response.data?.data ?? []),
 };
 
 export const attachmentsApi = {

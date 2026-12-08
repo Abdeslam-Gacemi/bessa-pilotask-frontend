@@ -544,6 +544,8 @@
     "topics": {
       "task_created": "New task in my projects",
       "task_assigned": "Task assigned to me",
+      "activity_assigned": "Action scheduled for me",
+      "activity_done": "Action I scheduled completed",
       "deadline_approaching": "Deadline approaching",
       "task_completed": "Task completed",
       "status_changed": "Status changed",

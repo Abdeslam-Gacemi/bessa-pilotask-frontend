@@ -368,6 +368,7 @@ router.afterEach((to, from) => {
     <TaskDrawer
       v-model="taskUi.state.drawerOpen"
       :task-id="taskUi.state.taskId"
+      :initial-tab="taskUi.state.drawerTab"
       @updated="taskUi.notifySaved"
       @deleted="taskUi.notifyDeleted"
     />

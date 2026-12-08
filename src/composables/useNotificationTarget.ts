@@ -15,7 +15,9 @@ export function useNotificationTarget() {
   return (target: NotificationTarget): void => {
     const taskId = Number(target.task_id);
     if (Number.isFinite(taskId) && taskId > 0) {
-      taskUi.openTask(taskId);
+      // Activity notifications link to the task's Actions tab (e.g. "?tab=activities").
+      const onActions = typeof target.path === "string" && /\btab=activities\b/.test(target.path);
+      taskUi.openTask(taskId, onActions ? "actions" : null);
       return;
     }
     if (target.path && target.path.startsWith("/")) void router.push(target.path);

@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
+import { useRouter } from "vue-router";
 import { useBreakpoints, breakpointsTailwind } from "@vueuse/core";
-import { ArrowLeft01Icon, ArrowRight01Icon, Add01Icon } from "@hugeicons/core-free-icons";
+import { ArrowLeft01Icon, ArrowRight01Icon, Add01Icon, Call02Icon, CheckmarkSquare03Icon, Mail01Icon, UserMultipleIcon } from "@hugeicons/core-free-icons";
+import PtIcon from "@/components/ui/PtIcon.vue";
 import PtIconButton from "@/components/ui/PtIconButton.vue";
 import PtSegmented from "@/components/ui/PtSegmented.vue";
 import TaskRow from "@/components/Task/TaskRow.vue";
@@ -11,15 +13,16 @@ import FilterButton from "@/components/Filter/FilterButton.vue";
 import TaskFilterSheet from "@/components/Filter/TaskFilterSheet.vue";
 import { useTaskFilters } from "@/composables/useTaskFilters";
 import { useAccess } from "@/composables/useAccess";
-import { tasksApi } from "@/api/endpoints";
+import { calendarApi, tasksApi } from "@/api/endpoints";
 import { useApiError } from "@/composables/useApiError";
 import { useRequest } from "@/composables/useRequest";
 import { useTaskUi } from "@/composables/useTaskUi";
-import { monthGrid, tasksOnDay, weekDays } from "@/domain/calendar";
+import { activitiesOnDay, monthGrid, tasksOnDay, weekDays } from "@/domain/calendar";
 import { taskAccent } from "@/domain/tasks";
 import { dayjs } from "@/plugins/dayjs";
 import { useSessionStore } from "@/stores/session";
-import type { Task } from "@/types/models";
+import type { ActionType, CalendarItem, Task } from "@/types/models";
+import type { Icon } from "@/plugins/icons";
 
 /**
  * Calendar of every task the person can see (or only theirs). Month grid on
@@ -27,6 +30,7 @@ import type { Task } from "@/types/models";
  */
 const session = useSessionStore();
 const taskUi = useTaskUi();
+const router = useRouter();
 const errors = useApiError();
 const isDesktop = useBreakpoints(breakpointsTailwind).greaterOrEqual("md");
 
@@ -37,6 +41,7 @@ const onlyMine = ref(false);
 const request = useRequest();
 const loading = request.loading;
 const loaded = ref<Task[]>([]);
+const activities = ref<CalendarItem[]>([]);
 const taskFilters = useTaskFilters(loaded);
 const access = useAccess();
 // Others' tasks reach managers, and users in tables with team visibility on: offer "mine" / people only then.
@@ -48,18 +53,39 @@ const effectiveMode = computed(() => (isDesktop.value ? mode.value : "week"));
 const days = computed(() => (effectiveMode.value === "month" ? monthGrid(anchor.value) : weekDays(anchor.value)));
 const weekdayNames = computed(() => weekDays(dayjs()).map((d) => d.format("ddd")));
 const selectedTasks = computed(() => tasksOnDay(tasks.value, selected.value));
+const selectedActivities = computed(() => activitiesOnDay(activities.value, selected.value));
+
+/** Pick an icon for a scheduled activity from its type (call / e-mail / meeting / to-do). */
+function activityIcon(type?: ActionType): Icon {
+  const hint = `${type?.kind ?? ""} ${type?.category ?? ""} ${type?.icon ?? ""}`.toLowerCase();
+  if (/phone|call/.test(hint)) return Call02Icon;
+  if (/mail|envelope|email/.test(hint)) return Mail01Icon;
+  if (/meeting|calendar|users/.test(hint)) return UserMultipleIcon;
+  return CheckmarkSquare03Icon;
+}
+
+/** Open an activity: its task's Actions tab, or the activities screen when it belongs to another document. */
+function openActivity(item: CalendarItem): void {
+  const taskId = item.activity?.task_id;
+  if (taskId) taskUi.openTask(taskId, "actions");
+  else void router.push("/activities");
+}
 
 async function load(): Promise<void> {
   const first = days.value[0]!;
   const last = days.value[days.value.length - 1]!;
+  const from = first.format("YYYY-MM-DD");
+  const to = last.format("YYYY-MM-DD");
+  const assignee_id = onlyMine.value ? ("me" as const) : undefined;
   try {
     const result = await request.run((signal) =>
-      tasksApi.list(
-        { from: first.format("YYYY-MM-DD"), to: last.format("YYYY-MM-DD"), assignee_id: onlyMine.value ? "me" : undefined, sort: "due_at" },
-        { signal },
-      ),
+      Promise.all([
+        tasksApi.list({ from, to, assignee_id, sort: "due_at" }, { signal }),
+        // Activities only (tasks=0); the task layer above keeps its full objects for filtering.
+        calendarApi.list({ from, to, tasks: 0, assignee_id }, { signal }).catch(() => [] as CalendarItem[]),
+      ]),
     );
-    if (result) loaded.value = result;
+    if (result) [loaded.value, activities.value] = result;
   } catch (error) {
     errors.report(error);
   }
@@ -161,6 +187,21 @@ taskUi.onChanged(() => void load());
           <span v-if="effectiveMode === 'month' && tasksOnDay(tasks, day).length > 3" class="px-2 text-[11px] font-semibold text-muted">
             {{ $t("calendar.more", { n: tasksOnDay(tasks, day).length - 3 }) }}
           </span>
+
+          <!-- Scheduled activities (actions): coloured by state, pill-shaped to tell them from tasks. -->
+          <button
+            v-for="item in activitiesOnDay(activities, day).slice(0, effectiveMode === 'month' ? 2 : 10)"
+            :key="item.key"
+            type="button"
+            class="flex items-center gap-1 truncate rounded-full px-2 py-1 text-start text-[11px] font-semibold transition hover:brightness-95"
+            :class="loading && 'opacity-40'"
+            :style="{ background: `color-mix(in oklab, ${item.color} 16%, var(--pt-surface))`, color: 'var(--pt-text)', boxShadow: `inset 0 0 0 1px color-mix(in oklab, ${item.color} 45%, transparent)` }"
+            :title="item.title"
+            @click="openActivity(item)"
+          >
+            <PtIcon :icon="activityIcon(item.activity?.type)" :size="12" class="shrink-0" :style="{ color: item.color }" />
+            <span class="truncate">{{ item.title }}</span>
+          </button>
         </div>
       </div>
     </section>
@@ -179,16 +220,36 @@ taskUi.onChanged(() => void load());
           <span class="text-[10px] font-semibold uppercase opacity-70">{{ day.format("dd") }}</span>
           <span class="text-base font-bold">{{ day.format("D") }}</span>
           <span v-if="loading" class="size-1 animate-pulse rounded-full bg-current opacity-30" />
-          <span v-else class="size-1 rounded-full" :class="tasksOnDay(tasks, day).length ? 'bg-sky' : 'bg-transparent'" />
+          <span v-else class="size-1 rounded-full" :class="tasksOnDay(tasks, day).length || activitiesOnDay(activities, day).length ? 'bg-sky' : 'bg-transparent'" />
         </button>
       </div>
       <section class="pt-card p-2">
         <h2 class="px-3 pt-2 pb-1 text-sm font-bold capitalize">{{ selected.format("dddd D MMMM") }}</h2>
         <TaskRowSkeleton v-if="loading" :rows="3" />
-        <div v-else-if="selectedTasks.length" class="divide-y divide-line/60">
-          <TaskRow v-for="(task, i) in selectedTasks" :key="task.id" v-stagger="i" :task="task" show-board @open="taskUi.openTask(task.id)" />
-        </div>
-        <p v-else class="px-3 py-8 text-center text-sm text-muted">{{ $t("calendar.noTasks") }}</p>
+        <template v-else>
+          <!-- Scheduled activities for the day -->
+          <div v-if="selectedActivities.length" class="flex flex-col gap-2 p-2">
+            <button
+              v-for="item in selectedActivities"
+              :key="item.key"
+              type="button"
+              class="flex items-center gap-3 rounded-2xl bg-surface-2 p-3 text-start transition hover:bg-surface-3"
+              @click="openActivity(item)"
+            >
+              <span class="grid size-9 shrink-0 place-items-center rounded-full" :style="{ background: `color-mix(in oklab, ${item.color} 18%, transparent)`, color: item.color }">
+                <PtIcon :icon="activityIcon(item.activity?.type)" :size="18" />
+              </span>
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-sm font-semibold">{{ item.title }}</span>
+                <span v-if="item.activity?.res_name" class="block truncate text-xs text-muted">{{ item.activity.res_name }}</span>
+              </span>
+            </button>
+          </div>
+          <div v-if="selectedTasks.length" class="divide-y divide-line/60">
+            <TaskRow v-for="(task, i) in selectedTasks" :key="task.id" v-stagger="i" :task="task" show-board @open="taskUi.openTask(task.id)" />
+          </div>
+          <p v-if="!selectedTasks.length && !selectedActivities.length" class="px-3 py-8 text-center text-sm text-muted">{{ $t("calendar.noTasks") }}</p>
+        </template>
       </section>
     </template>
     <TaskFilterSheet

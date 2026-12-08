@@ -1,6 +1,6 @@
 import { dayjs } from "@/plugins/dayjs";
 import type { Dayjs } from "dayjs";
-import type { Task } from "@/types/models";
+import type { CalendarItem, Task } from "@/types/models";
 
 /**
  * The Sunday that opens the week of `d`. day() is 0 (Sunday) … 6 (Saturday)
@@ -35,4 +35,9 @@ export function tasksOnDay(tasks: Task[], day: Dayjs): Task[] {
     if (start && due) return day.isBetween(start, due, "day", "[]");
     return (start ?? due)?.isSame(day, "day") ?? false;
   });
+}
+
+/** Scheduled activities fall on a single day (their due date). */
+export function activitiesOnDay(items: CalendarItem[], day: Dayjs): CalendarItem[] {
+  return items.filter((item) => dayjs(item.start).isSame(day, "day"));
 }

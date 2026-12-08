@@ -46,7 +46,7 @@ import { labelChipStyle } from "@/domain/labels";
 import type { Board, Changes, Task, User } from "@/types/models";
 
 /** Task details: fields, status, comments and history. Opening it is logged as a view. */
-const props = defineProps<{ taskId: number | null }>();
+const props = defineProps<{ taskId: number | null; initialTab?: "comments" | "actions" | "activity" | null }>();
 const open = defineModel<boolean>({ required: true });
 const emit = defineEmits<{ updated: [task: Task]; deleted: [id: number] }>();
 
@@ -129,7 +129,7 @@ watch(
     }
     task.value = null;
     pendingTask.value = null;
-    tab.value = "comments";
+    tab.value = props.initialTab ?? "comments";
     actionsCount.value = 0;
     try {
       const result = await request.run((signal) => tasksApi.get(id, { signal }));
