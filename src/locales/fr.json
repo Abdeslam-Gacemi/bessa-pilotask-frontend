@@ -42,6 +42,7 @@
     "home": "Accueil",
     "projects": "Projets",
     "calendar": "Calendrier",
+    "activities": "Mes activités",
     "analytics": "Analyses",
     "activity": "Journal",
     "users": "Utilisateurs",
@@ -52,6 +53,14 @@
     "myPerformance": "Mes performances",
     "admin": "Administration",
     "entities": "Entités"
+  },
+  "activities": {
+    "title": "Mes activités",
+    "subtitle": "Toutes les actions planifiées pour vous, sur les tâches et les documents.",
+    "empty": "Aucune activité planifiée pour vous.",
+    "tabs": {
+      "all": "Toutes"
+    }
   },
   "common": {
     "save": "Enregistrer",

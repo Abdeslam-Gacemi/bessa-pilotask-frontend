@@ -1,6 +1,5 @@
 import { Capacitor } from "@capacitor/core";
 import { appApi } from "@/api/endpoints";
-import { safeDownloadUrl } from "@/services/downloadUrl";
 import { tokenStore } from "@/services/tokenStore";
 import type { AppRelease } from "@/types/models";
 
@@ -41,9 +40,12 @@ export async function installAndroidUpdate(release: AppRelease): Promise<void> {
   // token: Filesystem.downloadFile is a plain request and does not go through
   // the axios client, so we attach it ourselves (otherwise the server returns
   // a login page that gets saved as a bogus ".apk" and the install silently fails).
+  // Use the server's URL as-is. This is a native request (no browser
+  // "insecure download" block to work around), and the link is a Laravel
+  // signed URL — rewriting its scheme would invalidate the signature (403).
   const token = tokenStore.get();
   const { path } = await Filesystem.downloadFile({
-    url: safeDownloadUrl(release.download_url),
+    url: release.download_url,
     path: `updates/pilotask-${release.version_name ?? "latest"}.apk`,
     directory: Directory.Cache,
     recursive: true,

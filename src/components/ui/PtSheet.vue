@@ -132,7 +132,11 @@ const hiddenFrom = props.side === "end"
           <div v-else class="h-3" />
         </div>
         <!-- flex-auto (not flex-1): a 0 basis collapses the body when the sheet has no fixed height. -->
-        <div class="min-h-0 flex-auto overflow-y-auto overscroll-contain px-5 pb-5 md:px-6">
+        <!-- With no footer, the body is the sheet's bottom edge, so it carries the safe-area inset (gesture bar) itself. -->
+        <div
+          class="min-h-0 flex-auto overflow-y-auto overscroll-contain px-5 md:px-6"
+          :class="$slots.footer ? 'pb-5' : 'pb-[max(env(safe-area-inset-bottom),1.25rem)]'"
+        >
           <slot />
         </div>
         <footer v-if="$slots.footer" class="pt-safe-bottom flex items-center justify-end gap-2 border-t border-line px-5 pt-3 md:px-6 md:pb-4">

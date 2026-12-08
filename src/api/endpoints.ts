@@ -250,7 +250,20 @@ export const actionsApi = {
   remove: (id: number) => http.delete(`/activities/${id}`),
   /** Mark done — Odoo logs a "done" message with the optional feedback. */
   done: (id: number, feedback?: string) => http.post(`/activities/${id}/done`, feedback ? { feedback } : {}),
+  /** My activities across every Odoo app (tasks, sales, purchases…), paginated. */
+  mine: (params: ActivitiesMineQuery = {}, o: CallOptions = {}) => data(http.get<Paginated<TaskAction>>("/activities/mine", { params, ...o })),
+  /** Counts for the state tabs. */
+  mineCount: (o: CallOptions = {}) => data(http.get<ActivityCounts>("/activities/mine/count", o)),
 };
+
+export type ActivitiesMineQuery = Partial<{ state: "overdue" | "today" | "planned"; scope: string; res_model: string; page: number; per_page: number }>;
+export interface ActivityCounts {
+  overdue: number;
+  today: number;
+  planned: number;
+  total: number;
+  by_model?: { res_model: string; res_model_name?: string; count: number }[];
+}
 
 export type CalendarQuery = TaskQuery & { from: string; to: string; tasks?: 0 | 1; activities?: 0 | 1 };
 

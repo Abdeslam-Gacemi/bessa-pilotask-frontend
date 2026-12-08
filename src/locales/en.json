@@ -42,6 +42,7 @@
     "home": "Home",
     "projects": "Projects",
     "calendar": "Calendar",
+    "activities": "My activities",
     "analytics": "Analytics",
     "activity": "Activity log",
     "users": "Users",
@@ -52,6 +53,14 @@
     "myPerformance": "My performance",
     "admin": "Administration",
     "entities": "Entities"
+  },
+  "activities": {
+    "title": "My activities",
+    "subtitle": "Every action scheduled for you, across tasks and documents.",
+    "empty": "No activities scheduled for you.",
+    "tabs": {
+      "all": "All"
+    }
   },
   "common": {
     "save": "Save",
