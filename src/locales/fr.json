@@ -322,7 +322,12 @@
     "noTasks": "Aucune tâche ce jour-là",
     "more": "+{n} autres",
     "twoWeeks": "2 semaines",
-    "thirtyDays": "30 jours"
+    "thirtyDays": "30 jours",
+    "show": {
+      "both": "Les deux",
+      "tasks": "Tâches",
+      "activities": "Activités"
+    }
   },
   "analytics": {
     "title": "Analyses",

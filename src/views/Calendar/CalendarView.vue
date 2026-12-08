@@ -35,6 +35,9 @@ const errors = useApiError();
 const isDesktop = useBreakpoints(breakpointsTailwind).greaterOrEqual("md");
 
 const mode = ref<"month" | "week">("month");
+const show = ref<"both" | "tasks" | "activities">("both");
+const showTasks = computed(() => show.value !== "activities");
+const showActivities = computed(() => show.value !== "tasks");
 const anchor = ref(dayjs().startOf("day"));
 const selected = ref(dayjs().startOf("day"));
 const onlyMine = ref(false);
@@ -133,6 +136,15 @@ taskUi.onChanged(() => void load());
       >
         {{ $t("tasks.onlyMine") }}
       </button>
+      <PtSegmented
+        v-model="show"
+        size="sm"
+        :options="[
+          { value: 'both', label: $t('calendar.show.both') },
+          { value: 'tasks', label: $t('calendar.show.tasks') },
+          { value: 'activities', label: $t('calendar.show.activities') },
+        ]"
+      />
       <FilterButton :count="taskFilters.count.value" @click="taskFilters.open.value = true" />
       <button type="button" class="pt-chip" @click="today">{{ $t("calendar.today") }}</button>
       <PtIconButton :icon="ArrowLeft01Icon" class="rtl:rotate-180" :label="$t('common.back')" variant="surface" @click="shift(-1)" />
@@ -169,28 +181,30 @@ taskUi.onChanged(() => void load());
             />
           </div>
           <!-- First load: placeholder chips; later loads (prev / next) keep the old ones, dimmed. -->
-          <template v-if="loading && !tasks.length">
-            <PtSkeleton v-for="n in (day.date() + day.month()) % 3" :key="n" class="h-6 rounded-lg" :class="n % 2 ? 'w-full' : 'w-3/4'" />
+          <template v-if="showTasks">
+            <template v-if="loading && !tasks.length">
+              <PtSkeleton v-for="n in (day.date() + day.month()) % 3" :key="n" class="h-6 rounded-lg" :class="n % 2 ? 'w-full' : 'w-3/4'" />
+            </template>
+            <button
+              v-for="task in tasksOnDay(tasks, day).slice(0, effectiveMode === 'month' ? 3 : 12)"
+              :key="task.id"
+              type="button"
+              class="truncate rounded-lg px-2 py-1 text-start text-[11px] font-semibold transition hover:brightness-95"
+              :class="[task.completed_at && 'opacity-60', loading && 'opacity-40']"
+              :style="{ background: `color-mix(in oklab, ${taskAccent(task)} 18%, var(--pt-surface))`, color: 'var(--pt-text)', borderInlineStart: `3px solid ${taskAccent(task)}` }"
+              :title="task.title"
+              @click="taskUi.openTask(task.id)"
+            >
+              {{ task.title }}
+            </button>
+            <span v-if="effectiveMode === 'month' && tasksOnDay(tasks, day).length > 3" class="px-2 text-[11px] font-semibold text-muted">
+              {{ $t("calendar.more", { n: tasksOnDay(tasks, day).length - 3 }) }}
+            </span>
           </template>
-          <button
-            v-for="task in tasksOnDay(tasks, day).slice(0, effectiveMode === 'month' ? 3 : 12)"
-            :key="task.id"
-            type="button"
-            class="truncate rounded-lg px-2 py-1 text-start text-[11px] font-semibold transition hover:brightness-95"
-            :class="[task.completed_at && 'opacity-60', loading && 'opacity-40']"
-            :style="{ background: `color-mix(in oklab, ${taskAccent(task)} 18%, var(--pt-surface))`, color: 'var(--pt-text)', borderInlineStart: `3px solid ${taskAccent(task)}` }"
-            :title="task.title"
-            @click="taskUi.openTask(task.id)"
-          >
-            {{ task.title }}
-          </button>
-          <span v-if="effectiveMode === 'month' && tasksOnDay(tasks, day).length > 3" class="px-2 text-[11px] font-semibold text-muted">
-            {{ $t("calendar.more", { n: tasksOnDay(tasks, day).length - 3 }) }}
-          </span>
 
           <!-- Scheduled activities (actions): coloured by state, pill-shaped to tell them from tasks. -->
           <button
-            v-for="item in activitiesOnDay(activities, day).slice(0, effectiveMode === 'month' ? 2 : 10)"
+            v-for="item in showActivities ? activitiesOnDay(activities, day).slice(0, effectiveMode === 'month' ? 2 : 10) : []"
             :key="item.key"
             type="button"
             class="flex items-center gap-1 truncate rounded-full px-2 py-1 text-start text-[11px] font-semibold transition hover:brightness-95"
@@ -220,7 +234,7 @@ taskUi.onChanged(() => void load());
           <span class="text-[10px] font-semibold uppercase opacity-70">{{ day.format("dd") }}</span>
           <span class="text-base font-bold">{{ day.format("D") }}</span>
           <span v-if="loading" class="size-1 animate-pulse rounded-full bg-current opacity-30" />
-          <span v-else class="size-1 rounded-full" :class="tasksOnDay(tasks, day).length || activitiesOnDay(activities, day).length ? 'bg-sky' : 'bg-transparent'" />
+          <span v-else class="size-1 rounded-full" :class="(showTasks && tasksOnDay(tasks, day).length) || (showActivities && activitiesOnDay(activities, day).length) ? 'bg-sky' : 'bg-transparent'" />
         </button>
       </div>
       <section class="pt-card p-2">
@@ -228,7 +242,7 @@ taskUi.onChanged(() => void load());
         <TaskRowSkeleton v-if="loading" :rows="3" />
         <template v-else>
           <!-- Scheduled activities for the day -->
-          <div v-if="selectedActivities.length" class="flex flex-col gap-2 p-2">
+          <div v-if="showActivities && selectedActivities.length" class="flex flex-col gap-2 p-2">
             <button
               v-for="item in selectedActivities"
               :key="item.key"
@@ -245,10 +259,15 @@ taskUi.onChanged(() => void load());
               </span>
             </button>
           </div>
-          <div v-if="selectedTasks.length" class="divide-y divide-line/60">
+          <div v-if="showTasks && selectedTasks.length" class="divide-y divide-line/60">
             <TaskRow v-for="(task, i) in selectedTasks" :key="task.id" v-stagger="i" :task="task" show-board @open="taskUi.openTask(task.id)" />
           </div>
-          <p v-if="!selectedTasks.length && !selectedActivities.length" class="px-3 py-8 text-center text-sm text-muted">{{ $t("calendar.noTasks") }}</p>
+          <p
+            v-if="!(showTasks && selectedTasks.length) && !(showActivities && selectedActivities.length)"
+            class="px-3 py-8 text-center text-sm text-muted"
+          >
+            {{ $t("calendar.noTasks") }}
+          </p>
         </template>
       </section>
     </template>

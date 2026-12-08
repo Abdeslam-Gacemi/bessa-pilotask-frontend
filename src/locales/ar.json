@@ -322,7 +322,12 @@
     "noTasks": "لا مهام في هذا اليوم",
     "more": "+{n} أخرى",
     "twoWeeks": "أسبوعان",
-    "thirtyDays": "30 يومًا"
+    "thirtyDays": "30 يومًا",
+    "show": {
+      "both": "كلاهما",
+      "tasks": "المهام",
+      "activities": "النشاطات"
+    }
   },
   "analytics": {
     "title": "التحليلات",
