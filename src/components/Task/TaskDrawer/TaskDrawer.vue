@@ -42,6 +42,7 @@ import { useRequest } from "@/composables/useRequest";
 import { useToast } from "@/composables/useToast";
 import { useLiveSync } from "@/services/liveSync";
 import { taskAccent } from "@/domain/tasks";
+import { labelChipStyle } from "@/domain/labels";
 import type { Board, Changes, Task, User } from "@/types/models";
 
 /** Task details: fields, status, comments and history. Opening it is logged as a view. */
@@ -340,7 +341,7 @@ async function archive(): Promise<void> {
               v-for="label in task.labels"
               :key="label.id"
               class="rounded-full px-2.5 py-1 text-xs font-semibold"
-              :style="{ background: `color-mix(in oklab, ${label.color} 15%, transparent)`, color: label.color }"
+              :style="labelChipStyle(label)"
             >
               {{ label.name }}
             </span>

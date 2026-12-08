@@ -8,6 +8,7 @@ import PtProgress from "@/components/ui/PtProgress.vue";
 import DueChip from "./DueChip.vue";
 import PriorityChip from "./PriorityChip.vue";
 import { isClosed, taskAccent, taskProgress } from "@/domain/tasks";
+import { labelChipStyle } from "@/domain/labels";
 import type { Task } from "@/types/models";
 
 /** The task card of the kanban board. */
@@ -56,7 +57,7 @@ const busy = computed(() => isTaskBusy(props.task.id));
         v-for="label in task.labels"
         :key="label.id"
         class="rounded-full px-2 py-0.5 text-[11px] font-semibold"
-        :style="{ background: `color-mix(in oklab, ${label.color} 15%, transparent)`, color: label.color }"
+        :style="labelChipStyle(label)"
       >
         {{ label.name }}
       </span>

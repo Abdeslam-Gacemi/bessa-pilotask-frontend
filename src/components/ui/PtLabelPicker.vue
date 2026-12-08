@@ -4,6 +4,7 @@ import { Add01Icon, Cancel01Icon, Search01Icon, Tick02Icon } from "@hugeicons/co
 import PtIcon from "./PtIcon.vue";
 import PtPopover from "./PtPopover.vue";
 import { labelsApi } from "@/api/endpoints";
+import { labelChipStyle, labelColor } from "@/domain/labels";
 import { useApiError } from "@/composables/useApiError";
 import { useMetaStore } from "@/stores/meta";
 import { useSessionStore } from "@/stores/session";
@@ -97,7 +98,7 @@ function pickFirst(): void {
           class="flex w-full items-center gap-2.5 rounded-xl px-2 py-2 text-start transition hover:bg-surface-3"
           @click="toggle(label.id)"
         >
-          <span class="size-2.5 shrink-0 rounded-full" :style="{ background: label.color }" />
+          <span class="size-2.5 shrink-0 rounded-full" :style="{ background: labelColor(label) }" />
           <span class="min-w-0 flex-1 truncate text-sm font-semibold">{{ label.name }}</span>
           <PtIcon v-if="selected.has(label.id)" :icon="Tick02Icon" :size="18" class="text-primary" />
         </button>
@@ -121,8 +122,8 @@ function pickFirst(): void {
       :key="label.id"
       v-stagger="i"
       type="button"
-      class="pt-chip group h-9"
-      :style="{ background: label.color, borderColor: label.color, color: '#fff' }"
+      class="pt-chip group h-9 font-semibold"
+      :style="labelChipStyle(label)"
       :disabled="disabled"
       :title="$t('common.delete')"
       @click="toggle(label.id)"

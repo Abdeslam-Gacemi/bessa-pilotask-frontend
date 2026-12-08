@@ -1,17 +1,19 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { Add01Icon, Delete02Icon, PencilEdit02Icon, Tag01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, Delete02Icon, PencilEdit02Icon, Search01Icon, Tag01Icon } from "@hugeicons/core-free-icons";
 import PtButton from "@/components/ui/PtButton.vue";
 import PtColorPicker from "@/components/ui/PtColorPicker.vue";
 import PtEmpty from "@/components/ui/PtEmpty.vue";
 import PtField from "@/components/ui/PtField.vue";
+import PtIcon from "@/components/ui/PtIcon.vue";
 import PtIconButton from "@/components/ui/PtIconButton.vue";
 import PtSheet from "@/components/ui/PtSheet.vue";
 import { labelsApi } from "@/api/endpoints";
 import { useApiError } from "@/composables/useApiError";
 import { useConfirm } from "@/composables/useConfirm";
 import { useMetaStore } from "@/stores/meta";
+import { labelColor } from "@/domain/labels";
 import type { Label } from "@/types/models";
 import PtBackButton from "@/components/ui/PtBackButton.vue";
 
@@ -23,6 +25,14 @@ const { confirm, confirmAction } = useConfirm();
 const open = ref(false);
 const editing = ref<Label | null>(null);
 const form = reactive({ name: "", color: "#53AEFF" as string | null });
+
+// Case- and accent-insensitive search over the label names.
+const search = ref("");
+const fold = (text: string): string => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
+const filtered = computed(() => {
+  const query = fold(search.value.trim());
+  return query ? meta.labels.filter((l) => fold(l.name).includes(query)) : meta.labels;
+});
 
 function edit(label: Label | null): void {
   editing.value = label;
@@ -69,10 +79,16 @@ onMounted(() => meta.reloadLabels());
       <PtIconButton :icon="Add01Icon" variant="ink" :label="$t('labels.new')" @click="edit(null)" />
     </header>
 
+    <div v-if="meta.labels.length" class="relative max-w-sm">
+      <PtIcon :icon="Search01Icon" :size="18" class="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-subtle" />
+      <input v-model="search" class="pt-field ps-11" :placeholder="$t('labels.searchPlaceholder')" />
+    </div>
+
     <PtEmpty v-if="!meta.labels.length" :icon="Tag01Icon" :title="$t('labels.empty')" />
+    <PtEmpty v-else-if="!filtered.length" :icon="Search01Icon" :title="$t('common.noResults')" />
     <div v-else class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      <div v-for="(label, i) in meta.labels" :key="label.id" v-stagger="i" class="pt-card flex items-center gap-3 p-4">
-        <span class="size-10 rounded-2xl" :style="{ background: label.color }" />
+      <div v-for="(label, i) in filtered" :key="label.id" v-stagger="i" class="pt-card flex items-center gap-3 p-4">
+        <span class="size-10 rounded-2xl" :style="{ background: labelColor(label) }" />
         <div class="min-w-0 flex-1">
           <p class="truncate font-bold">{{ label.name }}</p>
           <p class="text-xs text-muted">{{ $t("labels.used", label.tasks_count ?? 0) }}</p>

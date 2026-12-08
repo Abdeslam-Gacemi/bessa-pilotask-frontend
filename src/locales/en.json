@@ -508,6 +508,7 @@
     "new": "New label",
     "name": "Name",
     "color": "Color",
+    "searchPlaceholder": "Search labels",
     "empty": "No labels",
     "deleteConfirm": "Delete label “{name}”?",
     "used": "{n} task | {n} tasks"

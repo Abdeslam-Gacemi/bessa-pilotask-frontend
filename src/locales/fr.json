@@ -508,6 +508,7 @@
     "new": "Nouvelle étiquette",
     "name": "Nom",
     "color": "Couleur",
+    "searchPlaceholder": "Rechercher une étiquette",
     "empty": "Aucune étiquette",
     "deleteConfirm": "Supprimer l'étiquette « {name} » ?",
     "used": "{n} tâche | {n} tâches"

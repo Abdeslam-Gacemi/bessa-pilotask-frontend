@@ -508,6 +508,7 @@
     "new": "وسم جديد",
     "name": "الاسم",
     "color": "اللون",
+    "searchPlaceholder": "ابحث عن وسم",
     "empty": "لا توجد وسوم",
     "deleteConfirm": "حذف الوسم «{name}»؟",
     "used": "{n} مهمة"
