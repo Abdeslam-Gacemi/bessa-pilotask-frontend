@@ -385,10 +385,13 @@
     "inAWeek": "In a week",
     "markDone": "Mark done",
     "done": "Done",
+    "undo": "Mark as to-do",
+    "restored": "Action restored",
     "markedDone": "Action marked done",
     "cancelAction": "Cancel action",
     "emptyTitle": "No actions yet",
     "emptyHint": "Schedule a reminder for yourself — a call to make, an e-mail to send, a to-do.",
+    "emptyReadonly": "Only the task's assignees can schedule actions here.",
     "states": {
       "overdue": "Overdue",
       "today": "Today",

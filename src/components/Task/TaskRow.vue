@@ -18,6 +18,8 @@ defineEmits<{ open: [task: Task]; toggle: [task: Task]; select: [task: Task] }>(
 const done = computed(() => props.task.status?.category === "done");
 const closed = computed(() => isClosed(props.task.status?.category));
 const progress = computed(() => taskProgress(props.task));
+// Progress only makes sense while work is underway — hide it for to-do, done and canceled.
+const showProgress = computed(() => progress.value !== null && props.task.status?.category === "in_progress");
 const busy = computed(() => isTaskBusy(props.task.id));
 </script>
 
@@ -68,8 +70,8 @@ const busy = computed(() => isTaskBusy(props.task.id));
         <span v-if="showBoard && task.board && task.status">·</span>
         <span v-if="task.status">{{ statusName(task.status) }}</span>
       </p>
-      <div v-if="progress !== null" class="mt-1.5 flex items-center gap-2">
-        <PtProgress :value="progress" :color="taskAccent(task)" :height="3" class="max-w-44" />
+      <div v-if="showProgress" class="mt-1.5 flex items-center gap-2">
+        <PtProgress :value="progress ?? 0" :color="taskAccent(task)" :height="3" class="max-w-44" />
         <span class="text-[10px] font-bold tabular-nums text-subtle">{{ progress }}%</span>
       </div>
     </button>

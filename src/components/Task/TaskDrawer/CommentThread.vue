@@ -42,6 +42,17 @@ const accept = computed(() => acceptOf(uploads.rules.value));
 /** Text or an inline picture: an empty editor still holds "<p></p>". */
 const hasContent = (html: string | null | undefined) => !!html && (/<img\b/i.test(html) || html.replace(/<[^>]*>|&nbsp;/g, "").trim() !== "");
 
+/**
+ * Odoo omits the `can` block on comments, so fill it in: the author may edit
+ * and delete their own, managers may delete any. Without this the template
+ * reads `comment.can.update` on `undefined` and the whole list fails to render.
+ */
+function withCan(comment: Comment): Comment {
+  if (comment.can) return comment;
+  const mine = comment.author?.id === session.user?.id;
+  return { ...comment, can: { update: mine, delete: mine || session.canManage } };
+}
+
 const canSend = computed(
   () => !sending.value && !uploads.busy.value && !uploads.failed.value && (hasContent(draft.value) || uploads.ids.value.length > 0),
 );
@@ -50,7 +61,7 @@ const canSave = computed(
 );
 
 onMounted(async () => {
-  comments.value = await commentsApi.list(props.task.id);
+  comments.value = (await commentsApi.list(props.task.id)).map(withCan);
 });
 
 // Files picked but never sent are deleted at once rather than waiting for the nightly purge.
@@ -65,7 +76,7 @@ async function send(): Promise<void> {
   try {
     const body = hasContent(draft.value) ? draft.value : "";
     const comment = await commentsApi.create(props.task.id, body, editor.value?.mentionIds() ?? [], uploads.ids.value);
-    comments.value.unshift(comment);
+    comments.value.unshift(withCan(comment));
     editor.value?.clear();
     draft.value = "";
     uploads.reset();
@@ -151,7 +162,7 @@ async function saveEdit(comment: Comment): Promise<void> {
   saving.value = true;
   try {
     const body = hasContent(editDraft.value) ? editDraft.value : "";
-    const updated = await commentsApi.update(comment.id, body, ids, editUploads.ids.value);
+    const updated = withCan(await commentsApi.update(comment.id, body, ids, editUploads.ids.value));
     comments.value = comments.value.map((c) => (c.id === updated.id ? updated : c));
     editUploads.reset();
     editingId.value = null;
@@ -173,8 +184,9 @@ async function remove(comment: Comment): Promise<void> {
 /** Apply new/edited comments pushed by the poller, skipping one being edited here. */
 function applyComments(incoming: Comment[]): void {
   if (!incoming.length) return;
-  for (const comment of incoming) {
-    if (comment.id === editingId.value) continue;
+  for (const raw of incoming) {
+    if (raw.id === editingId.value) continue;
+    const comment = withCan(raw);
     const index = comments.value.findIndex((c) => c.id === comment.id);
     if (index === -1) comments.value.unshift(comment);
     else comments.value[index] = comment;
@@ -254,8 +266,8 @@ defineExpose({ applyComments, removeComments });
             <time class="shrink-0 text-xs text-subtle" :title="fmt.dateTime(comment.created_at)">{{ fmt.relative(comment.created_at) }}</time>
             <span v-if="comment.edited_at" class="shrink-0 text-xs text-subtle">· {{ $t("tasks.edited") }}</span>
             <div class="ms-auto flex opacity-0 transition group-hover:opacity-100 focus-within:opacity-100 max-md:opacity-100">
-              <PtIconButton v-if="comment.can.update" :icon="PencilEdit02Icon" :size="16" :label="$t('common.edit')" @click="startEdit(comment)" />
-              <PtIconButton v-if="comment.can.delete" :icon="Delete02Icon" :size="16" :label="$t('common.delete')" @click="remove(comment)" />
+              <PtIconButton v-if="comment.can?.update" :icon="PencilEdit02Icon" :size="16" :label="$t('common.edit')" @click="startEdit(comment)" />
+              <PtIconButton v-if="comment.can?.delete" :icon="Delete02Icon" :size="16" :label="$t('common.delete')" @click="remove(comment)" />
             </div>
           </div>
           <div v-if="editingId === comment.id" class="mt-2">

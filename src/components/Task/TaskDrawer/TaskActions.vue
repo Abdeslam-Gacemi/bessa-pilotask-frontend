@@ -78,6 +78,11 @@ onMounted(async () => {
 
 const mine = computed(() => actions.value.filter((a) => a.user_id === session.user?.id));
 
+// Only a task's assignees (and admins / super-admins) may schedule actions on it.
+const canCreate = computed(
+  () => session.canManage || (props.task.assignees ?? []).some((u) => u.id === session.user?.id),
+);
+
 const groups = computed(() => {
   const order: TaskAction["state"][] = ["overdue", "today", "planned"];
   return order
@@ -304,6 +309,36 @@ async function markDone(action: TaskAction): Promise<void> {
   }
 }
 
+/**
+ * Put a done action back to to-do. Odoo has no "reopen" — a done activity is
+ * deleted — so we re-create it from the kept copy (it comes back with a new id).
+ */
+async function undo(action: TaskAction): Promise<void> {
+  if (busyId.value) return;
+  const typeId = action.type_id ?? action.type?.id;
+  if (!typeId) return;
+  busyId.value = action.id;
+  try {
+    const recreated = await actionsApi.create(props.task.id, {
+      type_id: typeId,
+      summary: action.summary ?? undefined,
+      note: action.note ?? null,
+      due_on: action.due_on ?? null,
+      ...(action.phone ? { phone: action.phone } : {}),
+      ...(action.email ? { email: action.email } : {}),
+    });
+    doneIds.value.delete(action.id);
+    actions.value = actions.value.map((a) => (a.id === action.id ? recreated : a));
+    emitCount();
+    haptics.tap();
+    toast.success(t("actions.restored"));
+  } catch (error) {
+    errors.report(error);
+  } finally {
+    busyId.value = null;
+  }
+}
+
 async function cancel(action: TaskAction): Promise<void> {
   const ok = await confirm({
     title: t("actions.cancelConfirm.title"),
@@ -321,8 +356,9 @@ async function cancel(action: TaskAction): Promise<void> {
 
 <template>
   <div class="flex flex-col gap-4">
-    <!-- Composer: collapsed trigger, or the open form -->
+    <!-- Composer: only assignees / admins may schedule actions -->
     <Transition
+      v-if="canCreate"
       mode="out-in"
       enter-active-class="transition duration-150"
       enter-from-class="opacity-0"
@@ -432,7 +468,7 @@ async function cancel(action: TaskAction): Promise<void> {
     <div v-else-if="!mine.length && !composerOpen" class="flex flex-col items-center gap-2 py-8 text-center">
       <span class="grid size-12 place-items-center rounded-full bg-surface-2 text-muted"><PtIcon :icon="CheckmarkSquare03Icon" :size="24" /></span>
       <p class="text-sm font-semibold">{{ $t("actions.emptyTitle") }}</p>
-      <p class="max-w-64 text-xs text-muted">{{ $t("actions.emptyHint") }}</p>
+      <p class="max-w-64 text-xs text-muted">{{ canCreate ? $t("actions.emptyHint") : $t("actions.emptyReadonly") }}</p>
     </div>
 
     <!-- grouped list -->
@@ -458,14 +494,14 @@ async function cancel(action: TaskAction): Promise<void> {
           class="group/row flex items-start gap-3 rounded-2xl p-3 transition"
           :class="isDone(action) ? 'bg-surface-2/50' : 'bg-surface-2 hover:bg-surface-3'"
         >
-          <!-- checkbox-style mark-done; stays ticked once done -->
+          <!-- checkbox-style toggle: tick to complete, tick again to put back to to-do -->
           <button
             type="button"
             class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border-2 transition disabled:cursor-default"
-            :class="isDone(action) ? 'border-success bg-success text-white' : `bg-surface hover:border-primary hover:bg-primary-soft disabled:opacity-50 ${STATE[action.state].ring}`"
-            :disabled="isDone(action) || (action.can && !action.can.done) || busyId === action.id"
-            :title="isDone(action) ? $t('actions.done') : $t('actions.markDone')"
-            @click="markDone(action)"
+            :class="isDone(action) ? 'border-success bg-success text-white hover:border-success/70 hover:bg-success/80' : `bg-surface hover:border-primary hover:bg-primary-soft disabled:opacity-50 ${STATE[action.state].ring}`"
+            :disabled="busyId === action.id || (!isDone(action) && action.can && !action.can.done)"
+            :title="isDone(action) ? $t('actions.undo') : $t('actions.markDone')"
+            @click="isDone(action) ? undo(action) : markDone(action)"
           >
             <PtIcon
               :icon="busyId === action.id ? Loading03Icon : Tick02Icon"

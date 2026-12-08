@@ -385,10 +385,13 @@
     "inAWeek": "Dans une semaine",
     "markDone": "Marquer comme fait",
     "done": "Fait",
+    "undo": "Remettre à faire",
+    "restored": "Action rétablie",
     "markedDone": "Action marquée comme faite",
     "cancelAction": "Annuler l'action",
     "emptyTitle": "Aucune action",
     "emptyHint": "Planifiez un rappel pour vous — un appel à passer, un e-mail à envoyer, une tâche à faire.",
+    "emptyReadonly": "Seuls les assignés de la tâche peuvent planifier des actions ici.",
     "states": {
       "overdue": "En retard",
       "today": "Aujourd'hui",
