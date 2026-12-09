@@ -57,6 +57,9 @@ const container = ref<HTMLElement | null>(null);
 let rafId = 0;
 let dragging = false;
 let pointerX = 0;
+let pointerY = 0;
+// The page's vertical scroller (resolved once per drag), for top/bottom auto-scroll.
+let scroller: HTMLElement | null = null;
 let lastX = 0;
 let lastTime = 0;
 let speed = 0; // px/ms, lightly smoothed
@@ -76,12 +79,16 @@ const MAX_TILT = 4; // deg
 const TILT_PER_SPEED = 5; // deg per (px/ms)
 const STIFFNESS = 0.0009; // spring, per ms²
 const DAMPING = 0.055; // per ms (≈ critically damped: no overshoot wobble)
-const EDGE = 100; // px from the strip edge that starts auto-scroll
+const EDGE = 100; // px from the strip edge that starts horizontal auto-scroll
+const EDGE_Y = 120; // px from the top/bottom of the viewport that starts vertical auto-scroll
 const MAX_SCROLL = 1.1; // px/ms at the very edge
 
 function readX(event: MouseEvent | TouchEvent): void {
   const point = "touches" in event ? event.touches[0] : event;
-  if (point) pointerX = point.clientX;
+  if (point) {
+    pointerX = point.clientX;
+    pointerY = point.clientY;
+  }
 }
 
 function frame(now: number): void {
@@ -103,13 +110,21 @@ function frame(now: number): void {
   }
   clone?.style.setProperty("--pt-tilt", `${tilt.toFixed(2)}deg`);
 
-  // Auto-scroll the column strip when the card nears an edge (eased in).
+  // Auto-scroll the column strip sideways when the card nears a left/right edge (eased in).
   const el = container.value;
   if (el) {
     const rect = el.getBoundingClientRect();
     const x = pointerX - rect.left;
     if (x < EDGE) el.scrollLeft -= MAX_SCROLL * dt * (1 - Math.max(x, 0) / EDGE) ** 2;
     else if (x > rect.width - EDGE) el.scrollLeft += MAX_SCROLL * dt * (1 - Math.max(rect.width - x, 0) / EDGE) ** 2;
+  }
+
+  // Auto-scroll the page up/down when the card nears the top/bottom of the viewport.
+  if (scroller) {
+    const vh = window.innerHeight;
+    const y = pointerY;
+    if (y < EDGE_Y) scroller.scrollTop -= MAX_SCROLL * dt * (1 - Math.max(y, 0) / EDGE_Y) ** 2;
+    else if (y > vh - EDGE_Y) scroller.scrollTop += MAX_SCROLL * dt * (1 - Math.max(vh - y, 0) / EDGE_Y) ** 2;
   }
   rafId = requestAnimationFrame(frame);
 }
@@ -124,7 +139,11 @@ function onDragStart(event: DraggableEvent<Task>): void {
   grab = rect
     ? { x: Math.min(Math.max(at.x - rect.left, 0), rect.width), y: Math.min(Math.max(at.y - rect.top, 0), rect.height) }
     : { x: 0, y: 0 };
-  if (!point) pointerX = at.x;
+  if (!point) {
+    pointerX = at.x;
+    pointerY = at.y;
+  }
+  scroller = document.getElementById("pt-content-scroll");
   lastX = pointerX;
   lastTime = performance.now();
   speed = 0;
@@ -147,6 +166,7 @@ function stopLoop(): void {
   window.removeEventListener("touchmove", readX, { capture: true });
   document.documentElement.classList.remove("pt-dragging");
   clone = null;
+  scroller = null;
 }
 
 function onDragEnd(event: DraggableEvent<Task>): void {
