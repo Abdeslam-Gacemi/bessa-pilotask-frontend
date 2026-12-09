@@ -42,7 +42,7 @@ const reason = computed(() => {
   <button type="button" class="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-start transition hover:bg-surface-2" @click="$emit('open', task.id)">
     <span class="size-2.5 shrink-0 rounded-full" :style="{ background: task.board?.color ?? 'var(--pt-subtle)' }" />
     <span class="min-w-0 flex-1">
-      <span class="block truncate text-sm font-semibold">{{ task.title }}</span>
+      <span class="line-clamp-2 text-sm font-semibold break-words">{{ task.title }}</span>
       <span class="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted">
         {{ task.board?.name }}
         <PriorityChip v-if="task.priority === 'urgent' || task.priority === 'high'" :priority="task.priority" compact />

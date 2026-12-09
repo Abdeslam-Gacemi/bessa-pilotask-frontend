@@ -236,7 +236,7 @@ taskUi.onChanged(() => void load());
                   <span class="grid size-7 shrink-0 place-items-center rounded-lg text-white" :style="{ background: project.color ?? 'var(--pt-ink)' }">
                     <PtIcon :icon="tableIcon(project.icon)" :size="14" />
                   </span>
-                  <span class="min-w-0 flex-1 truncate text-sm font-semibold group-hover:underline">{{ project.name }}</span>
+                  <span class="min-w-0 flex-1 line-clamp-2 text-sm font-semibold break-words group-hover:underline">{{ project.name }}</span>
                   <span class="rounded-full px-2 py-0.5 text-[10px] font-bold whitespace-nowrap" :class="RISK_TONE[project.risk]">
                     {{ $t(`manager.risk.${project.risk}`, { n: Math.abs(project.days_left ?? 0) }) }}
                   </span>

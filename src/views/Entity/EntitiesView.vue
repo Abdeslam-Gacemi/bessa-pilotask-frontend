@@ -131,7 +131,7 @@ onMounted(() => void store.load(true).catch((error) => errors.report(error)));
             <PtIcon :icon="tableIcon(entity.icon)" :size="24" />
           </span>
           <div class="min-w-0 flex-1">
-            <h2 class="truncate text-lg font-bold">{{ entity.name }}</h2>
+            <h2 class="text-lg font-bold break-words">{{ entity.name }}</h2>
             <p v-if="entity.description" class="line-clamp-2 text-sm text-muted">{{ entity.description }}</p>
           </div>
           <PtIconButton :icon="PencilEdit02Icon" :size="18" :label="$t('common.edit')" @click="edit(entity)" />

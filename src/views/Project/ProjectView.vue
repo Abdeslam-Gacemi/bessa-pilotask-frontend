@@ -232,7 +232,7 @@ onMounted(load);
             <PtIcon :icon="tableIcon(board.icon)" :size="22" />
           </span>
           <div class="min-w-0 flex-1">
-            <h3 class="flex items-center gap-2 truncate font-bold">
+            <h3 class="flex flex-wrap items-center gap-2 font-bold break-words">
               {{ board.name }}
               <span v-if="board.archived_at" class="rounded-full bg-warning-soft px-2 py-0.5 text-[10px] font-semibold text-warning">{{ $t("projects.archived") }}</span>
             </h3>

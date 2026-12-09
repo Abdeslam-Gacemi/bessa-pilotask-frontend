@@ -128,7 +128,7 @@ onMounted(load);
         <div class="flex items-center gap-2.5">
           <PtAvatar :name="r.requester?.name ?? '?'" :src="r.requester?.avatar_url" :size="32" />
           <div class="min-w-0 flex-1">
-            <p class="truncate text-sm font-bold">{{ r.requester?.name }}</p>
+            <p class="line-clamp-2 text-sm font-bold break-words">{{ r.requester?.name }}</p>
             <p class="text-xs text-muted">{{ r.project?.name ?? $t("observer.noProject") }} · {{ fmt.relative(r.created_at) }}</p>
           </div>
         </div>
@@ -150,7 +150,7 @@ onMounted(load);
           <li v-for="task in taskOptions" :key="task.id">
             <label class="flex cursor-pointer items-center gap-3 rounded-xl bg-surface-2 px-3 py-2.5 text-sm hover:bg-surface-3">
               <input type="checkbox" :checked="picked.includes(task.id)" @change="toggleTask(task.id)" />
-              <span class="min-w-0 flex-1 truncate">{{ task.title }}</span>
+              <span class="min-w-0 flex-1 line-clamp-2 break-words">{{ task.title }}</span>
               <span class="text-xs text-muted">{{ task.board?.name }}</span>
             </label>
           </li>

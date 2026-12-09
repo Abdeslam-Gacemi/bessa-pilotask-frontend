@@ -61,7 +61,7 @@ const busy = computed(() => isTaskBusy(props.task.id));
       <PtIcon v-else :icon="Tick02Icon" :size="13" :stroke="3" />
     </button>
     <button type="button" class="min-w-0 flex-1 text-start" @click="selectMode ? $emit('select', task) : $emit('open', task)">
-      <p class="truncate text-sm font-semibold" :class="closed && 'text-muted'">{{ task.title }}</p>
+      <p class="line-clamp-2 text-sm font-semibold break-words" :class="closed && 'text-muted'">{{ task.title }}</p>
       <p class="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted">
         <span v-if="showBoard && task.board" class="inline-flex items-center gap-1">
           <span class="size-1.5 rounded-full" :style="{ background: task.board.color ?? 'var(--pt-subtle)' }" />

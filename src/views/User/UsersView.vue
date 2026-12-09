@@ -212,7 +212,7 @@ onMounted(() => {
       <div v-for="(user, i) in users" :key="user.id" v-stagger="i" class="flex items-center gap-3 rounded-2xl px-3 py-3 hover:bg-surface-2">
         <PtAvatar :name="user.name" :src="user.avatar_url" :size="40" />
         <div class="min-w-0 flex-1">
-          <p class="flex items-center gap-2 truncate font-semibold">
+          <p class="flex flex-wrap items-center gap-2 font-semibold break-words">
             {{ user.name }}
             <span v-if="!user.is_active" class="rounded-full bg-danger-soft px-2 py-0.5 text-[11px] text-danger">{{ $t("users.inactive") }}</span>
           </p>

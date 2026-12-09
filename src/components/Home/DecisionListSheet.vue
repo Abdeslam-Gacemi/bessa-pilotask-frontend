@@ -59,7 +59,7 @@ function openTask(id: number): void {
 <template>
   <PtSheet v-model="open" side="end" width="40rem">
     <template #header>
-      <h2 class="flex min-w-0 flex-1 items-baseline gap-2 truncate text-lg font-bold">
+      <h2 class="flex min-w-0 flex-1 flex-wrap items-baseline gap-2 text-lg font-bold break-words">
         {{ $t(`manager.buckets.${bucket}`) }}
         <span class="text-sm font-semibold text-muted tabular-nums">{{ total }}</span>
       </h2>

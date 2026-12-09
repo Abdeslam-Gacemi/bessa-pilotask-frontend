@@ -274,7 +274,7 @@ onMounted(loadBoard);
       </span>
       <div class="min-w-0 flex-1">
         <RouterLink :to="`/projects/${board.project_id}`" class="text-xs font-semibold text-muted hover:text-fg">{{ board.project?.name }}</RouterLink>
-        <h1 class="truncate text-2xl font-bold md:text-3xl">{{ board.name }}</h1>
+        <h1 class="text-2xl font-bold break-words md:text-3xl">{{ board.name }}</h1>
       </div>
       <PtIconButton v-if="canRun" :icon="Add01Icon" variant="ink" class="max-md:hidden" :label="$t('tasks.new')" @click="taskUi.createTask({ board })" />
       <PtPopover v-if="canRun" v-model="menu" align="end" width="15rem">

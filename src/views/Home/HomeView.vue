@@ -290,7 +290,7 @@ const projectProgress = (done = 0, total = 0) => (total ? Math.round((done / tot
             </span>
           </div>
           <div class="p-4">
-            <h3 class="truncate font-bold">{{ project.name }}</h3>
+            <h3 class="line-clamp-2 font-bold break-words">{{ project.name }}</h3>
             <p class="mt-0.5 truncate text-xs text-muted">{{ project.description || "—" }}</p>
             <div class="mt-4 flex items-center justify-between text-xs font-semibold">
               <span class="text-muted">{{ project.done_count ?? 0 }} / {{ project.tasks_count ?? 0 }}</span>
