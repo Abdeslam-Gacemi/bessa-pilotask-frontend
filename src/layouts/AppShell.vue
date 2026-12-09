@@ -29,6 +29,7 @@ import CreateChooserSheet from "@/components/CreateChooserSheet.vue";
 import BoardFormSheet from "@/components/Project/BoardFormSheet.vue";
 import ProjectFormSheet from "@/components/Project/ProjectFormSheet.vue";
 import AppUpdatePrompt from "@/components/App/AppUpdatePrompt.vue";
+import ImageLightbox from "@/components/ui/ImageLightbox.vue";
 import SidebarPreferences from "@/components/Settings/SidebarPreferences.vue";
 import { useProfileSave } from "@/composables/useProfileSave";
 import { usePreferencesStore } from "@/stores/preferences";
@@ -363,6 +364,7 @@ router.afterEach((to, from) => {
     </nav>
 
     <AppUpdatePrompt />
+    <ImageLightbox />
     <CreateChooserSheet v-model="taskUi.state.chooserOpen" @pick="onPick" />
     <ProjectFormSheet v-model="taskUi.state.projectFormOpen" @saved="onProjectSaved" />
     <BoardFormSheet v-model="taskUi.state.boardFormOpen" @saved="onBoardSaved" />
