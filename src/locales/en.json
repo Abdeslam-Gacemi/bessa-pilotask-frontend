@@ -42,7 +42,7 @@
     "home": "Home",
     "projects": "Projects",
     "calendar": "Calendar",
-    "activities": "My activities",
+    "actions": "My actions",
     "analytics": "Analytics",
     "activity": "Activity log",
     "users": "Users",
@@ -53,14 +53,6 @@
     "myPerformance": "My performance",
     "admin": "Administration",
     "entities": "Entities"
-  },
-  "activities": {
-    "title": "My activities",
-    "subtitle": "Every action scheduled for you, across tasks and documents.",
-    "empty": "No activities scheduled for you.",
-    "tabs": {
-      "all": "All"
-    }
   },
   "common": {
     "save": "Save",
@@ -326,7 +318,7 @@
     "show": {
       "both": "Both",
       "tasks": "Tasks",
-      "activities": "Activities"
+      "actions": "Actions"
     }
   },
   "analytics": {
@@ -382,6 +374,12 @@
   },
   "actions": {
     "tab": "Actions",
+    "mine": {
+      "title": "My actions",
+      "subtitle": "Every action scheduled for you, across tasks and documents.",
+      "empty": "No actions scheduled for you.",
+      "tabsAll": "All"
+    },
     "schedule": "Schedule an action",
     "add": "Schedule",
     "edit": "Edit action",

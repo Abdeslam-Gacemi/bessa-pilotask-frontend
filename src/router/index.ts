@@ -28,7 +28,9 @@ const routes: RouteRecordRaw[] = [
       { path: "tasks/:id(\\d+)", name: "task", component: () => import("@/views/Task/TaskView.vue"), props: (r) => ({ id: Number(r.params.id) }) },
       { path: "my-tasks", name: "my-tasks", component: () => import("@/views/Task/MyTasksView.vue"), meta: { title: "nav.myTasks" } },
       { path: "calendar", name: "calendar", component: () => import("@/views/Calendar/CalendarView.vue"), meta: { title: "nav.calendar" } },
-      { path: "activities", name: "activities", component: () => import("@/views/Activity/MyActivitiesView.vue"), meta: { title: "nav.activities" } },
+      { path: "actions", name: "actions", component: () => import("@/views/Action/MyActionsView.vue"), meta: { title: "nav.actions" } },
+      // Old path kept so existing links / bookmarks still resolve.
+      { path: "activities", redirect: { name: "actions" } },
       { path: "analytics", name: "analytics", component: () => import("@/views/Analytics/AnalyticsView.vue"), meta: { workspace: true, title: "nav.analytics" } },
       { path: "my-performance", name: "my-performance", component: () => import("@/views/Analytics/MyPerformanceView.vue"), meta: { title: "nav.myPerformance" } },
       { path: "observer-requests", name: "observer-requests", component: () => import("@/views/Observer/ObserverRequestsView.vue"), meta: { decider: true, title: "observer.inbox" } },

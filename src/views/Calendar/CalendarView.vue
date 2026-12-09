@@ -35,8 +35,8 @@ const errors = useApiError();
 const isDesktop = useBreakpoints(breakpointsTailwind).greaterOrEqual("md");
 
 const mode = ref<"month" | "week">("month");
-const show = ref<"both" | "tasks" | "activities">("both");
-const showTasks = computed(() => show.value !== "activities");
+const show = ref<"both" | "tasks" | "actions">("both");
+const showTasks = computed(() => show.value !== "actions");
 const showActivities = computed(() => show.value !== "tasks");
 const anchor = ref(dayjs().startOf("day"));
 const selected = ref(dayjs().startOf("day"));
@@ -71,7 +71,7 @@ function activityIcon(type?: ActionType): Icon {
 function openActivity(item: CalendarItem): void {
   const taskId = item.activity?.task_id;
   if (taskId) taskUi.openTask(taskId, "actions");
-  else void router.push("/activities");
+  else void router.push("/actions");
 }
 
 async function load(): Promise<void> {
@@ -142,7 +142,7 @@ taskUi.onChanged(() => void load());
         :options="[
           { value: 'both', label: $t('calendar.show.both') },
           { value: 'tasks', label: $t('calendar.show.tasks') },
-          { value: 'activities', label: $t('calendar.show.activities') },
+          { value: 'actions', label: $t('calendar.show.actions') },
         ]"
       />
       <FilterButton :count="taskFilters.count.value" @click="taskFilters.open.value = true" />

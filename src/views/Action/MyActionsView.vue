@@ -17,7 +17,7 @@ import type { Icon } from "@/plugins/icons";
 import type { ActivitiesMineQuery, ActivityCounts } from "@/api/endpoints";
 import { useI18n } from "vue-i18n";
 
-/** "My activities": every Odoo activity assigned to me, across tasks and other documents. */
+/** "My actions": every Odoo activity assigned to me, across tasks and other documents. */
 const { t } = useI18n();
 const { dayjs } = useDates();
 const taskUi = useTaskUi();
@@ -34,7 +34,7 @@ const loading = ref(false);
 const busyId = ref<number | null>(null);
 
 const options = computed(() => [
-  { value: "all", label: `${t("activities.tabs.all")}${counts.value.total ? ` · ${counts.value.total}` : ""}` },
+  { value: "all", label: `${t("actions.mine.tabsAll")}${counts.value.total ? ` · ${counts.value.total}` : ""}` },
   { value: "overdue", label: `${t("actions.states.overdue")}${counts.value.overdue ? ` · ${counts.value.overdue}` : ""}` },
   { value: "today", label: `${t("actions.states.today")}${counts.value.today ? ` · ${counts.value.today}` : ""}` },
   { value: "planned", label: `${t("actions.states.planned")}${counts.value.planned ? ` · ${counts.value.planned}` : ""}` },
@@ -123,14 +123,14 @@ onMounted(() => {
 <template>
   <div class="mx-auto flex w-full max-w-3xl flex-col gap-5">
     <header>
-      <h1 class="text-3xl font-bold">{{ $t("activities.title") }}</h1>
-      <p class="mt-1 text-sm text-muted">{{ $t("activities.subtitle") }}</p>
+      <h1 class="text-3xl font-bold">{{ $t("actions.mine.title") }}</h1>
+      <p class="mt-1 text-sm text-muted">{{ $t("actions.mine.subtitle") }}</p>
     </header>
 
     <PtSegmented v-model="filter" size="sm" :options="options" />
 
     <div v-if="loading && !items.length" class="flex flex-col gap-2"><PtSkeleton v-for="i in 5" :key="i" class="h-16" /></div>
-    <PtEmpty v-else-if="!items.length" :icon="TaskDone01Icon" :title="$t('activities.empty')" />
+    <PtEmpty v-else-if="!items.length" :icon="TaskDone01Icon" :title="$t('actions.mine.empty')" />
 
     <ul v-else class="flex flex-col gap-2">
       <li

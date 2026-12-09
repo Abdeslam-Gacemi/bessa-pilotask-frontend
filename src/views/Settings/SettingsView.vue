@@ -60,7 +60,7 @@ const LANGUAGES: { value: Locale; label: string }[] = [
 ];
 
 const sections = computed<{ key: string; icon: Icon; title: string; tone: string; external?: string }[]>(() => [
-  { key: "activities", icon: TaskDone01Icon, title: t("nav.activities"), tone: "bg-success-soft text-success", external: "/activities" },
+  { key: "actions", icon: TaskDone01Icon, title: t("nav.actions"), tone: "bg-success-soft text-success", external: "/actions" },
   { key: "help", icon: HelpCircleIcon, title: t("help.title"), tone: "bg-primary-soft text-primary", external: "/help" },
   { key: "notifications", icon: Notification03Icon, title: t("settings.notifications"), tone: "bg-warning-soft text-warning" },
   // Choosing who may @mention you is a managers'/super admins' setting only.

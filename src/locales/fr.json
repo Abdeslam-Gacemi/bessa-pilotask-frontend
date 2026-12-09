@@ -42,7 +42,7 @@
     "home": "Accueil",
     "projects": "Projets",
     "calendar": "Calendrier",
-    "activities": "Mes activités",
+    "actions": "Mes actions",
     "analytics": "Analyses",
     "activity": "Journal",
     "users": "Utilisateurs",
@@ -53,14 +53,6 @@
     "myPerformance": "Mes performances",
     "admin": "Administration",
     "entities": "Entités"
-  },
-  "activities": {
-    "title": "Mes activités",
-    "subtitle": "Toutes les actions planifiées pour vous, sur les tâches et les documents.",
-    "empty": "Aucune activité planifiée pour vous.",
-    "tabs": {
-      "all": "Toutes"
-    }
   },
   "common": {
     "save": "Enregistrer",
@@ -326,7 +318,7 @@
     "show": {
       "both": "Les deux",
       "tasks": "Tâches",
-      "activities": "Activités"
+      "actions": "Actions"
     }
   },
   "analytics": {
@@ -382,6 +374,12 @@
   },
   "actions": {
     "tab": "Actions",
+    "mine": {
+      "title": "Mes actions",
+      "subtitle": "Toutes les actions planifiées pour vous, sur les tâches et les documents.",
+      "empty": "Aucune action planifiée pour vous.",
+      "tabsAll": "Toutes"
+    },
     "schedule": "Planifier une action",
     "add": "Planifier",
     "edit": "Modifier l'action",

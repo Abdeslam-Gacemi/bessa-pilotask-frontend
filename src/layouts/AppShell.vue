@@ -96,7 +96,7 @@ const main = computed<NavItem[]>(() => [
   { to: "/my-tasks", label: t("nav.myTasks"), icon: CheckListIcon, badge: myTasks.count || undefined },
   { to: "/projects", label: t("nav.projects"), icon: Folder01Icon },
   { to: "/calendar", label: t("nav.calendar"), icon: Calendar03Icon },
-  { to: "/activities", label: t("nav.activities"), icon: TaskDone01Icon },
+  { to: "/actions", label: t("nav.actions"), icon: TaskDone01Icon },
   // People without a team overview get their own performance screen instead.
   ...(!session.hasOverview ? [{ to: "/my-performance", label: t("nav.myPerformance"), icon: Analytics01Icon }] : []),
   { to: "/notifications", label: t("nav.notifications"), icon: Notification03Icon, badge: inbox.unread },
