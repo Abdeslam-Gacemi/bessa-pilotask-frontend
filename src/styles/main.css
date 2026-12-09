@@ -349,6 +349,13 @@
 .pt-prose .mention {
   @apply rounded-md bg-primary-soft px-1 py-0.5 font-semibold text-primary;
 }
+/* In rendered (read-only) comments and descriptions a tagged name is a label,
+   not a link: no pointer, no click. The editor itself keeps `.ProseMirror`, so
+   mentions stay selectable/editable while composing. */
+.pt-prose:not(.ProseMirror) .mention {
+  cursor: default;
+  pointer-events: none;
+}
 .pt-prose p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   @apply pointer-events-none float-start h-0 text-subtle;
