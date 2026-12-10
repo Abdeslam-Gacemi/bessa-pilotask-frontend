@@ -1,7 +1,6 @@
 import { ref } from "vue";
 import { Capacitor } from "@capacitor/core";
-import { PushNotifications, type PushNotificationSchema } from "@capacitor/push-notifications";
-import { LocalNotifications } from "@capacitor/local-notifications";
+import { PushNotifications } from "@capacitor/push-notifications";
 import { notificationsApi } from "@/api/endpoints";
 
 /**
@@ -21,8 +20,6 @@ const firebaseConfig = {
 };
 const vapidKey = env.VITE_FIREBASE_VAPID_KEY;
 const native = Capacitor.isNativePlatform();
-const android = Capacitor.getPlatform() === "android";
-const CHANNEL_ID = "pilotask_tasks";
 
 export const webPushSupported =
   !native &&
@@ -72,63 +69,9 @@ export async function initPushDeepLink(): Promise<void> {
     await PushNotifications.addListener("pushNotificationActionPerformed", ({ notification }) => {
       deliverOpen({ task_id: notification.data?.task_id ?? null, path: notification.data?.path ?? null });
     });
-    // Taps on the notifications we show ourselves while the app is open (Android).
-    if (android) {
-      await LocalNotifications.addListener("localNotificationActionPerformed", ({ notification }) => {
-        deliverOpen({ task_id: notification.extra?.task_id ?? null, path: notification.extra?.path ?? null });
-      });
-    }
     tapListenerBound = true;
   } catch {
     // Plugin not available on this platform; ignore.
-  }
-}
-
-/** A stable positive 31-bit id for a string, so the same task's notification replaces the previous one. */
-function notificationId(key: string): number {
-  let hash = 0;
-  for (let i = 0; i < key.length; i++) hash = (Math.imul(31, hash) + key.charCodeAt(i)) | 0;
-  return (hash & 0x7fffffff) || 1;
-}
-
-/**
- * Android shows nothing for a push that arrives while the app is open, so we
- * post it ourselves: one notification per task (`tag`), in the server's group,
- * under a summary so they stack like the ones the system shows. iOS already
- * shows foreground pushes through `presentationOptions` and groups them by
- * thread-id.
- */
-async function showForeground(notification: PushNotificationSchema): Promise<void> {
-  if (!android) return;
-  const data = notification.data ?? {};
-  const group: string = data.group_id || "pilotask";
-  const tag: string = data.tag || `pilotask-notification-${data.notification_id ?? Date.now()}`;
-  const title: string = data.title || notification.title || "Pilotask";
-  const body: string = data.body || notification.body || "";
-  try {
-    await LocalNotifications.schedule({
-      notifications: [
-        {
-          id: notificationId(tag),
-          title,
-          body,
-          group,
-          channelId: CHANNEL_ID,
-          extra: { task_id: data.task_id ?? null, path: data.path ?? null },
-        },
-        {
-          id: notificationId(`${group}-summary`),
-          title: "Pilotask",
-          body: title,
-          group,
-          groupSummary: true,
-          channelId: CHANNEL_ID,
-          extra: { path: "/notifications" },
-        },
-      ],
-    });
-  } catch (error) {
-    console.warn("Could not show the notification", error);
   }
 }
 
@@ -146,13 +89,10 @@ async function registerNative(handlers: Handlers): Promise<void> {
       await notificationsApi.registerDevice(value, Capacitor.getPlatform() === "ios" ? "ios" : "android");
       pushEnabled.value = true;
     });
-    await PushNotifications.addListener("pushNotificationReceived", (notification) => {
-      messageHandler?.();
-      void showForeground(notification);
-    });
+    await PushNotifications.addListener("pushNotificationReceived", () => messageHandler?.());
     coreListenersBound = true;
   }
-  await PushNotifications.createChannel?.({ id: CHANNEL_ID, name: "Pilotask", importance: 4 }).catch(() => undefined);
+  await PushNotifications.createChannel?.({ id: "pilotask_tasks", name: "Pilotask", importance: 4 }).catch(() => undefined);
   await PushNotifications.register();
 }
 

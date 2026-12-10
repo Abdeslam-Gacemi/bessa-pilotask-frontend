@@ -14,7 +14,6 @@ const config: CapacitorConfig = {
   plugins: {
     SplashScreen: { launchShowDuration: 600, backgroundColor: "#F3F2EE", showSpinner: false },
     PushNotifications: { presentationOptions: ["badge", "sound", "alert"] },
-    LocalNotifications: { smallIcon: "ic_stat_pilotask", iconColor: "#326899" },
   },
 };
 
