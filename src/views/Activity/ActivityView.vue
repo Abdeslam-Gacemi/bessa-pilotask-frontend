@@ -58,7 +58,7 @@ onMounted(async () => {
     </div>
 
     <section class="pt-card px-5 py-2">
-      <ActivityFeed :loader="loader" :filters="query" />
+      <ActivityFeed :loader="loader" :filters="query" linkable />
     </section>
   </div>
 </template>

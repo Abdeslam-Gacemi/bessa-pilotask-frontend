@@ -23,12 +23,13 @@ import { flowArrow } from "@/plugins/i18n";
 import { statusName } from "@/domain/statusName";
 import type { Icon } from "@/plugins/icons";
 import type { ActivityEvent, ActivityLog, StatusCategory } from "@/types/models";
+import { RouterLink } from "vue-router";
 
 /**
  * One entry in the activity timeline: an event node on the rail, then a human
  * sentence with the status move, the quoted comment, or the changed fields.
  */
-const props = defineProps<{ log: ActivityLog; showContext?: boolean; hideSubject?: boolean }>();
+const props = defineProps<{ log: ActivityLog; showContext?: boolean; hideSubject?: boolean; linkable?: boolean }>();
 const { t, te } = useI18n();
 const { fmt } = useDates();
 
@@ -59,6 +60,23 @@ const CATEGORY_TONE: Record<StatusCategory, string> = {
   canceled: "bg-danger-soft text-danger",
 };
 const tone = (category?: StatusCategory | null) => (category ? CATEGORY_TONE[category] : "bg-surface-3 text-muted");
+
+/**
+ * Where the entry leads: the task, else its table, else its project. A deleted
+ * subject has no page left, so its parent opens instead.
+ */
+const target = computed(() => {
+  if (!props.linkable) return null;
+  const log = props.log;
+  const own = (type: string, parent: number | null) =>
+    log.subject_type === type ? (log.event === "deleted" ? null : log.subject_id) : parent;
+  const task = own("task", log.task_id);
+  if (task) return `/tasks/${task}`;
+  const board = own("board", log.board_id);
+  if (board) return `/boards/${board}`;
+  const project = own("project", log.project_id);
+  return project ? `/projects/${project}` : null;
+});
 
 const visual = computed(() => ICONS[props.log.event] ?? ICONS.updated);
 const actor = computed(() => props.log.user?.name ?? props.log.properties.email ?? t("activity.someone"));
@@ -101,13 +119,19 @@ const statusDeleted = computed(() => props.log.properties.reason === "status_del
       <PtIcon :icon="visual.icon" :size="15" :stroke="2.2" />
     </div>
 
-    <div class="min-w-0 flex-1 pt-1">
+    <!-- Opens the task, table or project it is about; hover marks it as a link. -->
+    <component
+      :is="target ? RouterLink : 'div'"
+      :to="target ?? undefined"
+      class="min-w-0 flex-1 pt-1"
+      :class="target && 'group -mx-2 -my-1 block rounded-xl px-2 py-1 transition hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none'"
+    >
       <p class="text-sm leading-snug">
         <PtAvatar v-if="log.user" :name="log.user.name" :src="log.user.avatar_url" :size="18" class="me-1 -mt-0.5 inline-block align-middle" />
         <span class="font-semibold">{{ actor }}</span>
         {{ " " }}<span class="text-muted">{{ verb }}</span>
-        <template v-if="subject"> {{ subject }}</template>
-        <span v-if="label" class="font-semibold"> « {{ label }} »</span>
+        <template v-if="subject">{{ " " + subject }}</template>
+        <span v-if="label" class="font-semibold decoration-line underline-offset-2 group-hover:underline"> « {{ label }} »</span>
       </p>
 
       <!-- Status move: two category-coloured pills with an arrow. -->
@@ -137,6 +161,6 @@ const statusDeleted = computed(() => props.log.properties.reason === "status_del
         <time :datetime="log.created_at" :title="fmt.dateTime(log.created_at)">{{ fmt.relative(log.created_at) }}</time>
         <span v-if="showContext && log.ip_address">· {{ log.ip_address }}</span>
       </p>
-    </div>
+    </component>
   </li>
 </template>

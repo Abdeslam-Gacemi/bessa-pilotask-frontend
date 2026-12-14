@@ -20,6 +20,8 @@ const props = defineProps<{
   loader: (params: ActivityQuery, signal?: AbortSignal) => Promise<Paginated<ActivityLog>>;
   filters?: ActivityQuery;
   context?: "task" | "board" | "global";
+  /** Rows open the task, table or project they are about. */
+  linkable?: boolean;
 }>();
 
 const { t: $t } = useI18n();
@@ -90,6 +92,7 @@ defineExpose({ reload: () => fetch(true) });
             :log="log"
             :show-context="context !== 'task'"
             :hide-subject="context === 'task'"
+            :linkable="linkable"
           />
         </ul>
       </section>

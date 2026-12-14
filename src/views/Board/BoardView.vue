@@ -419,7 +419,7 @@ onMounted(loadBoard);
     </Transition>
     <StatusManagerSheet v-model="managingStatuses" :board="board" @changed="onStatusesChanged" />
     <PtSheet v-model="showHistory" side="end" :title="$t('boards.activity')" width="34rem">
-      <ActivityFeed v-if="showHistory" :loader="historyLoader" />
+      <ActivityFeed v-if="showHistory" :loader="historyLoader" linkable />
     </PtSheet>
   </div>
 </template>
