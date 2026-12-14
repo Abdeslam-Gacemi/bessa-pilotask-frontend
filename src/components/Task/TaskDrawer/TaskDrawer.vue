@@ -370,7 +370,7 @@ async function archive(): Promise<void> {
             { value: 'activity', label: $t('tasks.activity') },
           ]"
         />
-        <CommentThread v-if="tab === 'comments'" ref="commentThread" :task="task" @changed="(n) => task && (task.comments_count = n)" />
+        <CommentThread v-if="tab === 'comments'" :key="task.id" ref="commentThread" :task="task" @changed="(n) => task && (task.comments_count = n)" />
         <TaskActions v-else-if="tab === 'actions'" :task="task" @count="(n) => (actionsCount = n)" />
         <ActivityFeed v-else ref="activityFeed" :loader="activityLoader" context="task" />
       </section>

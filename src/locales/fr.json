@@ -50,6 +50,7 @@
     "settings": "Paramètres",
     "notifications": "Notifications",
     "myTasks": "Mes tâches",
+    "tasks": "Tâches",
     "myPerformance": "Mes performances",
     "admin": "Administration",
     "entities": "Entités"
@@ -175,6 +176,7 @@
   "projects": {
     "title": "Projets",
     "searchPlaceholder": "Rechercher un projet…",
+    "searchAll": "Rechercher un projet ou une tâche…",
     "new": "Nouveau projet",
     "edit": "Modifier le projet",
     "name": "Nom du projet",
@@ -198,6 +200,7 @@
   "boards": {
     "title": "Tableaux",
     "searchPlaceholder": "Rechercher un tableau…",
+    "searchAll": "Rechercher un tableau ou une tâche…",
     "new": "Nouveau tableau",
     "edit": "Modifier le tableau",
     "name": "Nom du tableau",
@@ -926,5 +929,10 @@
   "sync": {
     "updateAvailable": "Cette tâche a été mise à jour",
     "refresh": "Actualiser"
+  },
+  "search": {
+    "noResults": "Aucun résultat pour « {q} »",
+    "noResultsHint": "Vérifiez l’orthographe ou essayez un autre mot.",
+    "refine": "{shown} sur {total} : précisez la recherche pour voir le reste."
   }
 }

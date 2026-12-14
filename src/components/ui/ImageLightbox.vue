@@ -2,10 +2,14 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { onKeyStroke, useSwipe } from "@vueuse/core";
-import { ArrowLeft01Icon, ArrowRight01Icon, Cancel01Icon, LinkSquare02Icon } from "@hugeicons/core-free-icons";
+import { Capacitor } from "@capacitor/core";
+import { ArrowLeft01Icon, ArrowRight01Icon, Cancel01Icon, Download04Icon, LinkSquare02Icon, Share08Icon } from "@hugeicons/core-free-icons";
 import PtIcon from "@/components/ui/PtIcon.vue";
 import { useOverlay } from "@/composables/useOverlay";
 import { useImageLightbox } from "@/composables/useImageLightbox";
+import { usePanZoom } from "@/composables/usePanZoom";
+import { downloadImage } from "@/services/fileOpen";
+import { useApiError } from "@/composables/useApiError";
 
 /**
  * App-wide viewer for inline pictures in rendered descriptions and comments:
@@ -32,14 +36,34 @@ function go(step: number): void {
 }
 
 onKeyStroke("Escape", () => state.open && close());
+onKeyStroke(["+", "="], () => state.open && zoom.zoomIn());
+onKeyStroke("-", () => state.open && zoom.zoomOut());
+onKeyStroke("0", () => state.open && zoom.reset());
+
+const native = Capacitor.isNativePlatform();
+const errors = useApiError();
+const downloading = ref(false);
+async function download(): Promise<void> {
+  if (!current.value || downloading.value) return;
+  downloading.value = true;
+  try {
+    await downloadImage(current.value.src, current.value.alt);
+  } catch (error) {
+    errors.report(error);
+  } finally {
+    downloading.value = false;
+  }
+}
 onKeyStroke("ArrowRight", () => state.open && go(rtl() ? -1 : 1));
 onKeyStroke("ArrowLeft", () => state.open && go(rtl() ? 1 : -1));
 
 const stage = ref<HTMLElement | null>(null);
+const image = ref<HTMLImageElement | null>(null);
+const zoom = usePanZoom(stage, image);
 const { direction, lengthX } = useSwipe(stage, {
   threshold: 40,
   onSwipeEnd: () => {
-    if (Math.abs(lengthX.value) < 60) return;
+    if (zoom.blocksSwipe() || Math.abs(lengthX.value) < 60) return;
     const forward = direction.value === "left";
     go(forward !== rtl() ? 1 : -1);
   },
@@ -74,15 +98,28 @@ const { direction, lengthX } = useSwipe(stage, {
         >
           <PtIcon :icon="LinkSquare02Icon" :size="20" />
         </a>
+        <button
+          type="button"
+          class="grid size-11 place-items-center rounded-full hover:bg-white/10 disabled:opacity-50"
+          :disabled="downloading"
+          :aria-label="native ? t('attachments.share') : t('attachments.download')"
+          :title="native ? t('attachments.share') : t('attachments.download')"
+          @click="download"
+        >
+          <span v-if="downloading" class="size-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+          <PtIcon v-else :icon="native ? Share08Icon : Download04Icon" :size="20" />
+        </button>
       </header>
 
-      <div ref="stage" class="relative flex min-h-0 flex-1 items-center justify-center px-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div ref="stage" class="relative flex min-h-0 flex-1 touch-none items-center justify-center overflow-hidden px-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <img
           :key="current.src"
+          ref="image"
           :src="current.src"
           :alt="current.alt"
-          class="max-h-full max-w-full select-none object-contain transition-opacity duration-200"
+          class="max-h-full max-w-full select-none object-contain"
           :class="loaded ? 'opacity-100' : 'opacity-0'"
+          :style="zoom.style.value"
           draggable="false"
           @load="loaded = true"
         />

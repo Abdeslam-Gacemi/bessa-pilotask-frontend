@@ -7,6 +7,7 @@ import {
   AtIcon,
   Building03Icon,
   ChartLineData01Icon,
+  CheckListIcon,
   Activity01Icon,
   ComputerIcon,
   EyeIcon,
@@ -60,6 +61,10 @@ const LANGUAGES: { value: Locale; label: string }[] = [
 ];
 
 const sections = computed<{ key: string; icon: Icon; title: string; tone: string; external?: string }[]>(() => [
+  // Admins' bottom bar holds "+" instead of "My tasks": give them a way in here.
+  ...(session.canManage
+    ? [{ key: "my-tasks", icon: CheckListIcon, title: t("nav.myTasks"), tone: "bg-primary-soft text-primary", external: "/my-tasks" }]
+    : []),
   { key: "actions", icon: TaskDone01Icon, title: t("nav.actions"), tone: "bg-success-soft text-success", external: "/actions" },
   { key: "help", icon: HelpCircleIcon, title: t("help.title"), tone: "bg-primary-soft text-primary", external: "/help" },
   { key: "notifications", icon: Notification03Icon, title: t("settings.notifications"), tone: "bg-warning-soft text-warning" },

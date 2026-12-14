@@ -12,6 +12,8 @@ import PtPopover from "@/components/ui/PtPopover.vue";
 import PtProgress from "@/components/ui/PtProgress.vue";
 import PtSkeleton from "@/components/ui/PtSkeleton.vue";
 import PtSwitch from "@/components/ui/PtSwitch.vue";
+import PtSearchField from "@/components/ui/PtSearchField.vue";
+import TaskSearchPanel from "@/components/Task/TaskSearchPanel.vue";
 import FilterButton from "@/components/Filter/FilterButton.vue";
 import BoardFormSheet from "@/components/Project/BoardFormSheet.vue";
 import ProjectFormSheet from "@/components/Project/ProjectFormSheet.vue";
@@ -41,6 +43,10 @@ const menu = ref(false);
 // Show the project's archived tables alongside the live ones (managers only).
 const showArchivedBoards = ref(false);
 const boardSearch = ref("");
+// From two characters on, the search also looks through the tasks of every
+// table of this project: results come in two groups, tables then tasks.
+const searching = computed(() => boardSearch.value.trim().length >= 2);
+const taskCount = ref<number | null>(null);
 const boardFilterOpen = ref(false);
 const visibleBoards = computed(() => {
   const q = boardSearch.value.trim().toLowerCase();
@@ -83,7 +89,7 @@ function onLiveChanges(changes: Changes): void {
       boards = boards.filter((b) => b.id !== board.id); // moved to another project
       return;
     }
-    const index = boards.findIndex((b) => b.id === board.id);
+    const index = boards.findIndex((b) => Number(b.id) === Number(board.id));
     if (index === -1) boards = [...boards, board];
     else boards = boards.map((b) => (b.id === board.id ? { ...b, ...board } : b));
   });
@@ -101,7 +107,10 @@ function onProjectSaved(saved: Project): void {
 
 function onBoardSaved(board: Board): void {
   // Show the new table in this project's list right away; keep the sidebar/projects list in sync too.
-  if (project.value) project.value.boards = [...(project.value.boards ?? []), board];
+  if (project.value) {
+    const boards = (project.value.boards ?? []).filter((b) => Number(b.id) !== Number(board.id)); // live sync may have added it already
+    project.value.boards = [...boards, board];
+  }
   void store.load(true);
 }
 
@@ -195,14 +204,14 @@ onMounted(load);
 
     <section>
       <div class="mb-3 flex flex-wrap items-center gap-2">
-        <h2 class="order-1 flex-1 text-xl font-bold lg:flex-none">{{ $t("boards.title") }}</h2>
+        <h2 class="order-1 flex-1 text-xl font-bold lg:flex-none">
+          {{ $t("boards.title") }}
+          <span v-if="searching" class="text-base font-semibold text-subtle tabular-nums">· {{ visibleBoards.length }}</span>
+        </h2>
         <PtIconButton v-if="project.can?.manage" :icon="Add01Icon" variant="ink" class="order-2 lg:order-3" :label="$t('boards.new')" @click="addingBoard = true" />
         <!-- Own line on phones and tablets; inline, pushed right, on desktop. -->
         <div class="order-3 flex w-full items-center gap-2 lg:order-2 lg:ms-auto lg:w-auto">
-          <div class="relative flex-1 lg:w-60 lg:flex-none">
-            <PtIcon :icon="Search01Icon" :size="16" class="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-subtle" />
-            <input v-model="boardSearch" class="pt-field h-9 w-full rounded-full bg-surface py-2 ps-10" :placeholder="$t('boards.searchPlaceholder')" />
-          </div>
+          <PtSearchField v-model="boardSearch" size="sm" class="flex-1 lg:w-80 lg:flex-none" :placeholder="$t('boards.searchAll')" />
           <PtPopover v-if="project.can?.manage" v-model="boardFilterOpen" align="end" width="15rem">
             <template #trigger="{ toggle }">
               <FilterButton class="shrink-0" :count="showArchivedBoards ? 1 : 0" @click="toggle" />
@@ -215,8 +224,8 @@ onMounted(load);
         </div>
       </div>
       <PtEmpty v-if="!project.boards?.length" :icon="DashboardSquare01Icon" :title="$t('boards.empty')" :hint="$t('boards.emptyHint')" />
-      <PtEmpty v-else-if="!visibleBoards.length" :icon="DashboardSquare01Icon" :title="$t('filters.empty')" />
-      <div v-else class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <PtEmpty v-else-if="!visibleBoards.length && !searching" :icon="DashboardSquare01Icon" :title="$t('filters.empty')" />
+      <div v-if="visibleBoards.length" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <RouterLink
           v-for="(board, i) in visibleBoards"
           :key="board.id"
@@ -241,6 +250,16 @@ onMounted(load);
           </div>
         </RouterLink>
       </div>
+
+      <template v-if="searching && project.boards?.length">
+        <TaskSearchPanel v-model:count="taskCount" class="mt-7" large :query="boardSearch" :project-id="project.id" />
+        <PtEmpty
+          v-if="!visibleBoards.length && taskCount === 0"
+          :icon="Search01Icon"
+          :title="$t('search.noResults', { q: boardSearch.trim() })"
+          :hint="$t('search.noResultsHint')"
+        />
+      </template>
     </section>
 
     <ProjectFormSheet v-model="editing" :project="project" @saved="onProjectSaved" />

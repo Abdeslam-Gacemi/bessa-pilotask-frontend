@@ -46,6 +46,10 @@ const option = computed(() => {
     legend: { top: 0, left: prefs.isRtl ? "right" : "left", align: prefs.isRtl ? "right" : "left", icon: "roundRect", itemWidth: 10, itemHeight: 10, textStyle: { color: c.text, fontFamily: "inherit" } },
     tooltip: {
       trigger: "axis",
+      // Stay inside the chart and under the app's sticky header / nav bar
+      // (ECharts puts its tooltip at z-index 9999999 by default).
+      confine: true,
+      extraCssText: "z-index: 1;",
       axisPointer: { type: "line", lineStyle: { color: c.text, type: "dashed" } },
       backgroundColor: c.surface,
       borderColor: c.grid,
@@ -79,7 +83,7 @@ const option = computed(() => {
   <!-- vue-echarts' own unlayered CSS sets height: 100%, which beats Tailwind utilities: size the wrapper instead. -->
   <!-- dir=ltr: the chart lays itself out (inverse axis, legend on the right) for RTL; letting the page's RTL
        reach the SVG text made legend labels overlap their swatches. -->
-  <div class="h-64 w-full" dir="ltr">
+  <div class="relative isolate z-0 h-64 w-full" dir="ltr">
     <VChart :option="option" autoresize />
   </div>
 </template>

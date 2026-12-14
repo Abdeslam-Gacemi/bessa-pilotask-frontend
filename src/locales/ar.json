@@ -49,6 +49,7 @@
     "settings": "الإعدادات",
     "notifications": "الإشعارات",
     "myTasks": "مهامي",
+    "tasks": "المهام",
     "myPerformance": "أدائي",
     "admin": "الإدارة",
     "entities": "الكيانات",
@@ -175,6 +176,7 @@
   "projects": {
     "title": "المشاريع",
     "searchPlaceholder": "بحث عن مشروع…",
+    "searchAll": "ابحث عن مشروع أو مهمة…",
     "new": "مشروع جديد",
     "edit": "تعديل المشروع",
     "name": "اسم المشروع",
@@ -198,6 +200,7 @@
   "boards": {
     "title": "الجداول",
     "searchPlaceholder": "بحث عن جدول…",
+    "searchAll": "ابحث عن جدول أو مهمة…",
     "new": "جدول جديد",
     "edit": "تعديل الجدول",
     "name": "اسم الجدول",
@@ -926,5 +929,10 @@
   "sync": {
     "updateAvailable": "تم تحديث هذه المهمة",
     "refresh": "تحديث"
+  },
+  "search": {
+    "noResults": "لا توجد نتائج لـ «{q}»",
+    "noResultsHint": "تحقق من الإملاء أو جرّب كلمة أخرى.",
+    "refine": "{shown} من {total}: دقّق البحث لرؤية الباقي."
   }
 }

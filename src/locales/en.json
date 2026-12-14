@@ -50,6 +50,7 @@
     "settings": "Settings",
     "notifications": "Notifications",
     "myTasks": "My tasks",
+    "tasks": "Tasks",
     "myPerformance": "My performance",
     "admin": "Administration",
     "entities": "Entities"
@@ -175,6 +176,7 @@
   "projects": {
     "title": "Projects",
     "searchPlaceholder": "Search projects…",
+    "searchAll": "Search projects and tasks…",
     "new": "New project",
     "edit": "Edit project",
     "name": "Project name",
@@ -198,6 +200,7 @@
   "boards": {
     "title": "Tables",
     "searchPlaceholder": "Search tables…",
+    "searchAll": "Search tables and tasks…",
     "new": "New table",
     "edit": "Edit table",
     "name": "Table name",
@@ -926,5 +929,10 @@
   "sync": {
     "updateAvailable": "This task was updated",
     "refresh": "Refresh"
+  },
+  "search": {
+    "noResults": "No results for “{q}”",
+    "noResultsHint": "Check the spelling or try another word.",
+    "refine": "{shown} of {total}: refine the search to see the rest."
   }
 }

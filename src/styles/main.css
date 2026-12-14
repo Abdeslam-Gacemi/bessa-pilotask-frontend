@@ -609,3 +609,29 @@
   animation: none !important;
   transition: none !important;
 }
+
+/* Small popovers (e.g. @mention list): soft pop-in instead of appearing at once. */
+.pt-pop-in {
+  animation: pt-pop 0.2s var(--ease-spring) both;
+  transform-origin: top center;
+}
+@keyframes pt-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.96);
+  }
+}
+.pt-fade-in {
+  animation: pt-fade 0.18s ease-out both;
+}
+@keyframes pt-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pt-pop-in,
+  .pt-fade-in {
+    animation: none;
+  }
+}

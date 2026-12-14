@@ -5,6 +5,7 @@ import PtAvatar from "@/components/ui/PtAvatar.vue";
 import PtButton from "@/components/ui/PtButton.vue";
 import PtIcon from "@/components/ui/PtIcon.vue";
 import PtIconButton from "@/components/ui/PtIconButton.vue";
+import PtSkeleton from "@/components/ui/PtSkeleton.vue";
 import RichEditor from "@/components/Editor/RichEditor/RichEditor.vue";
 import AttachmentTray from "@/components/Attachment/AttachmentTray.vue";
 import AttachmentGallery from "@/components/Attachment/AttachmentGallery.vue";
@@ -60,8 +61,35 @@ const canSave = computed(
   () => !saving.value && !editUploads.busy.value && !editUploads.failed.value && (hasContent(editDraft.value) || editUploads.ids.value.length > 0),
 );
 
+/**
+ * Insert or replace by id, newest first. The poller can deliver a comment
+ * before (or after) our own POST returns, so every write goes through here
+ * and the same comment never shows twice.
+ */
+function upsert(comment: Comment): void {
+  const index = comments.value.findIndex((c) => Number(c.id) === Number(comment.id));
+  if (index === -1) comments.value = [comment, ...comments.value];
+  else comments.value = comments.value.map((c, i) => (i === index ? comment : c));
+}
+
+/** Drop duplicate ids (first wins) — the list endpoint and the poller can overlap. */
+const uniq = (list: Comment[]) => list.filter((c, i) => list.findIndex((x) => Number(x.id) === Number(c.id)) === i);
+
+const loading = ref(true);
+// Comments delivered by the poller while the first list is still loading.
+let early: Comment[] = [];
+
 onMounted(async () => {
-  comments.value = (await commentsApi.list(props.task.id)).map(withCan);
+  try {
+    const listed = (await commentsApi.list(props.task.id)).map(withCan);
+    const missing = early.filter((c) => !listed.some((x) => Number(x.id) === Number(c.id)));
+    comments.value = uniq([...missing, ...listed]);
+  } catch (error) {
+    errors.report(error);
+  } finally {
+    early = [];
+    loading.value = false;
+  }
 });
 
 // Files picked but never sent are deleted at once rather than waiting for the nightly purge.
@@ -76,7 +104,7 @@ async function send(): Promise<void> {
   try {
     const body = hasContent(draft.value) ? draft.value : "";
     const comment = await commentsApi.create(props.task.id, body, editor.value?.mentionIds() ?? [], uploads.ids.value);
-    comments.value.unshift(withCan(comment));
+    upsert(withCan(comment));
     editor.value?.clear();
     draft.value = "";
     uploads.reset();
@@ -183,13 +211,16 @@ async function remove(comment: Comment): Promise<void> {
 
 /** Apply new/edited comments pushed by the poller, skipping one being edited here. */
 function applyComments(incoming: Comment[]): void {
-  if (!incoming.length) return;
-  for (const raw of incoming) {
+  // Only this task's comments (the poller may carry others).
+  const mine = incoming.filter((c) => !c.task_id || Number(c.task_id) === Number(props.task.id));
+  if (!mine.length) return;
+  if (loading.value) {
+    early = uniq([...mine.map(withCan), ...early]);
+    return;
+  }
+  for (const raw of mine) {
     if (raw.id === editingId.value) continue;
-    const comment = withCan(raw);
-    const index = comments.value.findIndex((c) => c.id === comment.id);
-    if (index === -1) comments.value.unshift(comment);
-    else comments.value[index] = comment;
+    upsert(withCan(raw));
   }
   emit("changed", comments.value.length);
 }
@@ -254,7 +285,16 @@ defineExpose({ applyComments, removeComments });
       </div>
     </div>
 
-    <p v-if="!comments.length" class="py-6 text-center text-sm text-muted">{{ $t("tasks.noComments") }}</p>
+    <ul v-if="loading" class="flex flex-col gap-4" aria-hidden="true">
+      <li v-for="i in 3" :key="i" class="flex gap-3">
+        <PtSkeleton class="size-[34px] shrink-0 rounded-full" />
+        <div class="min-w-0 flex-1 space-y-2">
+          <PtSkeleton class="h-3 w-32 rounded-full" />
+          <PtSkeleton class="h-12 rounded-2xl rounded-ss-md" :class="['w-4/5', 'w-3/5', 'w-2/3'][i - 1]" />
+        </div>
+      </li>
+    </ul>
+    <p v-else-if="!comments.length" class="py-6 text-center text-sm text-muted">{{ $t("tasks.noComments") }}</p>
 
     <TransitionGroup tag="ul" class="flex flex-col gap-4" enter-active-class="transition duration-300" enter-from-class="opacity-0 -translate-y-1">
       <li v-for="(comment, i) in comments" :key="comment.id" v-stagger="i" class="group flex gap-3">

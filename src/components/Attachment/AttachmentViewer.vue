@@ -9,6 +9,7 @@ import FileBadge from "./FileBadge.vue";
 import { openAttachment } from "@/services/fileOpen";
 import { useApiError } from "@/composables/useApiError";
 import { useOverlay } from "@/composables/useOverlay";
+import { usePanZoom } from "@/composables/usePanZoom";
 import type { Attachment } from "@/types/models";
 
 /**
@@ -44,10 +45,15 @@ onKeyStroke("ArrowRight", () => go(rtl() ? -1 : 1));
 onKeyStroke("ArrowLeft", () => go(rtl() ? 1 : -1));
 
 const stage = ref<HTMLElement | null>(null);
+const image = ref<HTMLImageElement | null>(null);
+const zoom = usePanZoom(stage, image);
+onKeyStroke(["+", "="], () => zoom.zoomIn());
+onKeyStroke("-", () => zoom.zoomOut());
+onKeyStroke("0", () => zoom.reset());
 const { direction, lengthX } = useSwipe(stage, {
   threshold: 40,
   onSwipeEnd: () => {
-    if (Math.abs(lengthX.value) < 60) return;
+    if (zoom.blocksSwipe() || Math.abs(lengthX.value) < 60) return;
     const forward = direction.value === "left";
     go(forward !== rtl() ? 1 : -1);
   },
@@ -116,15 +122,21 @@ async function act(mode: "view" | "download"): Promise<void> {
         </button>
       </header>
 
-      <div ref="stage" class="relative flex min-h-0 flex-1 items-center justify-center px-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div
+        ref="stage"
+        class="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden px-2 pb-[max(1rem,env(safe-area-inset-bottom))]"
+        :class="current?.kind === 'image' && 'touch-none'"
+      >
         <template v-if="current">
           <template v-if="current.kind === 'image'">
           <img
             :key="current.id"
+            ref="image"
             :src="current.url"
             :alt="current.name"
-            class="max-h-full max-w-full select-none object-contain transition-opacity duration-200"
+            class="max-h-full max-w-full select-none object-contain"
             :class="loaded ? 'opacity-100' : 'opacity-0'"
+            :style="zoom.style.value"
             draggable="false"
             @load="loaded = true"
           />
