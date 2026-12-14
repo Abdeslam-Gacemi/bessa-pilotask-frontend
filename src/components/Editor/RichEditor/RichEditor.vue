@@ -50,49 +50,48 @@ const linkOpen = ref(false);
 const linkUrl = ref("");
 const linkInput = ref<HTMLInputElement | null>(null);
 
-// @mention suggestions: the list opens at once with a loading state, and the
-// people arrive from the directory (latest query wins). Matches already
-// fetched are shown meanwhile, filtered locally.
+// @mention suggestions. Tiptap awaits `items` (aborting stale queries) and
+// flags `loading` meanwhile, so "no results" only ever shows for a finished
+// search. While a new query loads, the last people found that still match stay
+// on screen (with a thin progress bar) instead of flashing back to a skeleton.
 let mentionRenderer: VueRenderer | null = null;
-let mentionCache: User[] = [];
-let mentionQuery = 0;
-
-async function fetchMentions(query: string): Promise<void> {
-  const ticket = ++mentionQuery;
-  mentionRenderer?.updateProps({ loading: true });
-  try {
-    const found = (await usersApi.directory({ search: query || undefined, task_id: props.taskId })).slice(0, 6);
-    if (ticket !== mentionQuery) return;
-    mentionCache = found;
-    mentionRenderer?.updateProps({ items: found, loading: false });
-  } catch {
-    if (ticket === mentionQuery) mentionRenderer?.updateProps({ loading: false });
-  }
-}
+let lastFound: User[] = [];
 
 const mention = Mention.configure({
   HTMLAttributes: { class: "mention" },
   renderHTML: ({ node }) => ["span", { class: "mention", "data-id": node.attrs.id }, `@${node.attrs.label ?? node.attrs.id}`],
   suggestion: {
-    items: ({ query }: { query: string }) => {
-      void fetchMentions(query);
-      const q = query.toLowerCase();
-      return mentionCache.filter((u) => u.name.toLowerCase().includes(q));
-    },
+    debounce: 120,
+    items: async ({ query, signal }: { query: string; signal?: AbortSignal }) =>
+      (await usersApi.directory({ search: query || undefined, task_id: props.taskId }, { signal })).slice(0, 6),
     render: () => {
       let unmount: (() => void) | null = null;
+      /** Keep the previous matches visible while the next query loads. */
+      const withPrevious = (suggestion: SuggestionProps<User>) => {
+        if (!suggestion.loading) {
+          // An empty answer doesn't erase the people found before (backspacing out of a typo).
+          if (suggestion.items.length) lastFound = suggestion.items;
+          return suggestion;
+        }
+        if (suggestion.items.length) return suggestion;
+        const q = suggestion.query.toLowerCase();
+        return { ...suggestion, items: lastFound.filter((u) => u.name.toLowerCase().includes(q)) };
+      };
       return {
         onStart: (suggestion: SuggestionProps<User>) => {
-          mentionRenderer = new VueRenderer(MentionList, { props: { ...suggestion, loading: true }, editor: suggestion.editor });
+          mentionRenderer = new VueRenderer(MentionList, { props: withPrevious(suggestion), editor: suggestion.editor });
           if (mentionRenderer.element) unmount = suggestion.mount(mentionRenderer.element as HTMLElement);
         },
-        onUpdate: (suggestion: SuggestionProps<User>) => mentionRenderer?.updateProps(suggestion),
+        onUpdate: (suggestion: SuggestionProps<User>) => mentionRenderer?.updateProps(withPrevious(suggestion)),
         onKeyDown: ({ event }: { event: KeyboardEvent }) => {
-          if (event.key === "Escape") return false;
+          // Esc closes only the list (the plugin does that), not the sheet or drawer around the editor.
+          if (event.key === "Escape") {
+            event.stopPropagation();
+            return false;
+          }
           return (mentionRenderer?.ref as { onKeyDown?: (e: KeyboardEvent) => boolean } | null)?.onKeyDown?.(event) ?? false;
         },
         onExit: () => {
-          mentionQuery++;
           unmount?.();
           mentionRenderer?.destroy();
           mentionRenderer = null;

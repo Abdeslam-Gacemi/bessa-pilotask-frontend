@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { Attachment01Icon, CloudUploadIcon, Delete02Icon, PencilEdit02Icon, SentIcon } from "@hugeicons/core-free-icons";
 import PtAvatar from "@/components/ui/PtAvatar.vue";
 import PtButton from "@/components/ui/PtButton.vue";
@@ -31,6 +31,7 @@ const comments = ref<Comment[]>([]);
 const draft = ref("");
 const sending = ref(false);
 const editor = ref<InstanceType<typeof RichEditor> | null>(null);
+const composer = ref<HTMLElement | null>(null);
 const editingId = ref<number | null>(null);
 const editDraft = ref("");
 const editEditor = ref<InstanceType<typeof RichEditor> | null>(null);
@@ -62,15 +63,18 @@ const canSave = computed(
 );
 
 /**
- * Insert or replace by id, newest first. The poller can deliver a comment
+ * Insert or replace by id, oldest first (newest at the bottom, next to the composer). The poller can deliver a comment
  * before (or after) our own POST returns, so every write goes through here
  * and the same comment never shows twice.
  */
 function upsert(comment: Comment): void {
   const index = comments.value.findIndex((c) => Number(c.id) === Number(comment.id));
-  if (index === -1) comments.value = [comment, ...comments.value];
+  if (index === -1) comments.value = [...comments.value, comment].sort(byDate);
   else comments.value = comments.value.map((c, i) => (i === index ? comment : c));
 }
+
+/** Oldest first; same instant: by id. */
+const byDate = (a: Comment, b: Comment) => Date.parse(a.created_at) - Date.parse(b.created_at) || Number(a.id) - Number(b.id);
 
 /** Drop duplicate ids (first wins) — the list endpoint and the poller can overlap. */
 const uniq = (list: Comment[]) => list.filter((c, i) => list.findIndex((x) => Number(x.id) === Number(c.id)) === i);
@@ -83,7 +87,7 @@ onMounted(async () => {
   try {
     const listed = (await commentsApi.list(props.task.id)).map(withCan);
     const missing = early.filter((c) => !listed.some((x) => Number(x.id) === Number(c.id)));
-    comments.value = uniq([...missing, ...listed]);
+    comments.value = uniq([...missing, ...listed]).sort(byDate);
   } catch (error) {
     errors.report(error);
   } finally {
@@ -108,6 +112,8 @@ async function send(): Promise<void> {
     editor.value?.clear();
     draft.value = "";
     uploads.reset();
+    // The new comment lands just above the composer: keep the composer in view.
+    void nextTick(() => composer.value?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
     emit("changed", comments.value.length);
   } catch (error) {
     errors.report(error);
@@ -237,8 +243,53 @@ defineExpose({ applyComments, removeComments });
 
 <template>
   <div class="flex flex-col gap-4">
+    <ul v-if="loading" class="flex flex-col gap-4" aria-hidden="true">
+      <li v-for="i in 3" :key="i" class="flex gap-3">
+        <PtSkeleton class="size-[34px] shrink-0 rounded-full" />
+        <div class="min-w-0 flex-1 space-y-2">
+          <PtSkeleton class="h-3 w-32 rounded-full" />
+          <PtSkeleton class="h-12 rounded-2xl rounded-ss-md" :class="['w-4/5', 'w-3/5', 'w-2/3'][i - 1]" />
+        </div>
+      </li>
+    </ul>
+    <p v-else-if="!comments.length" class="py-6 text-center text-sm text-muted">{{ $t("tasks.noComments") }}</p>
+
+    <TransitionGroup tag="ul" class="flex flex-col gap-4" enter-active-class="transition duration-300" enter-from-class="opacity-0 translate-y-1">
+      <li v-for="(comment, i) in comments" :key="comment.id" v-stagger="i" class="group flex gap-3">
+        <PtAvatar :name="comment.author?.name ?? '?'" :src="comment.author?.avatar_url" :size="34" />
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-2">
+            <span class="truncate text-sm font-bold">{{ comment.author?.name }}</span>
+            <span v-if="comment.author?.deleted" class="shrink-0 text-xs text-muted">· {{ $t("common.deletedUser") }}</span>
+            <time class="shrink-0 text-xs text-subtle" :title="fmt.dateTime(comment.created_at)">{{ fmt.relative(comment.created_at) }}</time>
+            <span v-if="comment.edited_at" class="shrink-0 text-xs text-subtle">· {{ $t("tasks.edited") }}</span>
+            <div class="ms-auto flex opacity-0 transition group-hover:opacity-100 focus-within:opacity-100 max-md:opacity-100">
+              <PtIconButton v-if="comment.can?.update" :icon="PencilEdit02Icon" :size="16" :label="$t('common.edit')" @click="startEdit(comment)" />
+              <PtIconButton v-if="comment.can?.delete" :icon="Delete02Icon" :size="16" :label="$t('common.delete')" @click="remove(comment)" />
+            </div>
+          </div>
+          <div v-if="editingId === comment.id" class="mt-2">
+            <RichEditor :ref="bindEditEditor" v-model="editDraft" mentions compact :task-id="task.id" min-height="3rem" />
+            <AttachmentTray class="mt-2" :items="editUploads.items.value" :size="editUploads.size" @remove="editUploads.remove" @retry="editUploads.retry" />
+            <div class="mt-2 flex items-center gap-2">
+              <input :ref="bindEditInput" type="file" multiple :accept="accept" class="hidden" @change="pickForEdit" />
+              <PtIconButton :icon="Attachment01Icon" :size="18" :label="$t('attachments.attach')" @click="editInput?.click()" />
+              <span class="flex-1" />
+              <PtButton size="sm" variant="ghost" @click="cancelEdit">{{ $t("common.cancel") }}</PtButton>
+              <PtButton size="sm" :loading="saving" :disabled="!canSave" @click="saveEdit(comment)">{{ $t("common.save") }}</PtButton>
+            </div>
+          </div>
+          <template v-else>
+            <!-- Body is sanitised server-side (HTMLPurifier) before storage. -->
+            <div v-if="hasContent(comment.body)" v-media class="pt-prose mt-1 rounded-2xl rounded-ss-md bg-surface-2 px-3.5 py-2.5" v-html="comment.body" />
+            <AttachmentGallery v-if="comment.attachments?.length" :attachments="comment.attachments" />
+          </template>
+        </div>
+      </li>
+    </TransitionGroup>
+
     <p v-if="task.can && !task.can.comment" class="rounded-2xl bg-surface-2 px-4 py-3 text-sm text-muted">{{ $t("tasks.readOnly") }}</p>
-    <div v-else class="flex gap-3">
+    <div v-else ref="composer" class="flex gap-3">
       <PtAvatar v-if="session.user" :name="session.user.name" :src="session.user.avatar_url" :size="34" class="mt-1 max-sm:hidden" />
       <div class="relative min-w-0 flex-1" @dragenter.prevent="onDragEnter" @dragover.prevent @dragleave="onDragLeave" @drop.capture="onDrop">
         <RichEditor
@@ -284,50 +335,5 @@ defineExpose({ applyComments, removeComments });
         </Transition>
       </div>
     </div>
-
-    <ul v-if="loading" class="flex flex-col gap-4" aria-hidden="true">
-      <li v-for="i in 3" :key="i" class="flex gap-3">
-        <PtSkeleton class="size-[34px] shrink-0 rounded-full" />
-        <div class="min-w-0 flex-1 space-y-2">
-          <PtSkeleton class="h-3 w-32 rounded-full" />
-          <PtSkeleton class="h-12 rounded-2xl rounded-ss-md" :class="['w-4/5', 'w-3/5', 'w-2/3'][i - 1]" />
-        </div>
-      </li>
-    </ul>
-    <p v-else-if="!comments.length" class="py-6 text-center text-sm text-muted">{{ $t("tasks.noComments") }}</p>
-
-    <TransitionGroup tag="ul" class="flex flex-col gap-4" enter-active-class="transition duration-300" enter-from-class="opacity-0 -translate-y-1">
-      <li v-for="(comment, i) in comments" :key="comment.id" v-stagger="i" class="group flex gap-3">
-        <PtAvatar :name="comment.author?.name ?? '?'" :src="comment.author?.avatar_url" :size="34" />
-        <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-2">
-            <span class="truncate text-sm font-bold">{{ comment.author?.name }}</span>
-            <span v-if="comment.author?.deleted" class="shrink-0 text-xs text-muted">· {{ $t("common.deletedUser") }}</span>
-            <time class="shrink-0 text-xs text-subtle" :title="fmt.dateTime(comment.created_at)">{{ fmt.relative(comment.created_at) }}</time>
-            <span v-if="comment.edited_at" class="shrink-0 text-xs text-subtle">· {{ $t("tasks.edited") }}</span>
-            <div class="ms-auto flex opacity-0 transition group-hover:opacity-100 focus-within:opacity-100 max-md:opacity-100">
-              <PtIconButton v-if="comment.can?.update" :icon="PencilEdit02Icon" :size="16" :label="$t('common.edit')" @click="startEdit(comment)" />
-              <PtIconButton v-if="comment.can?.delete" :icon="Delete02Icon" :size="16" :label="$t('common.delete')" @click="remove(comment)" />
-            </div>
-          </div>
-          <div v-if="editingId === comment.id" class="mt-2">
-            <RichEditor :ref="bindEditEditor" v-model="editDraft" mentions compact :task-id="task.id" min-height="3rem" />
-            <AttachmentTray class="mt-2" :items="editUploads.items.value" :size="editUploads.size" @remove="editUploads.remove" @retry="editUploads.retry" />
-            <div class="mt-2 flex items-center gap-2">
-              <input :ref="bindEditInput" type="file" multiple :accept="accept" class="hidden" @change="pickForEdit" />
-              <PtIconButton :icon="Attachment01Icon" :size="18" :label="$t('attachments.attach')" @click="editInput?.click()" />
-              <span class="flex-1" />
-              <PtButton size="sm" variant="ghost" @click="cancelEdit">{{ $t("common.cancel") }}</PtButton>
-              <PtButton size="sm" :loading="saving" :disabled="!canSave" @click="saveEdit(comment)">{{ $t("common.save") }}</PtButton>
-            </div>
-          </div>
-          <template v-else>
-            <!-- Body is sanitised server-side (HTMLPurifier) before storage. -->
-            <div v-if="hasContent(comment.body)" v-media class="pt-prose mt-1 rounded-2xl rounded-ss-md bg-surface-2 px-3.5 py-2.5" v-html="comment.body" />
-            <AttachmentGallery v-if="comment.attachments?.length" :attachments="comment.attachments" />
-          </template>
-        </div>
-      </li>
-    </TransitionGroup>
   </div>
 </template>
