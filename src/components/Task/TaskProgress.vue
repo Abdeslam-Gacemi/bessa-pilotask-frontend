@@ -29,11 +29,16 @@ const saving = ref(false);
 // card never waits on the server, so the value always lands even if the sheet
 // closes mid-save.
 async function persist(next: number | null): Promise<void> {
-  emit("updated", { ...props.task, progress: next });
+  const before = props.task;
+  emit("updated", { ...before, progress: next });
   saving.value = true;
   try {
     emit("updated", await tasksApi.setProgress(props.task.id, next));
   } catch (error) {
+    // Refused (e.g. no right to edit): put the card and the slider back.
+    emit("updated", before);
+    value.value = before.progress ?? 0;
+    tracked.value = before.progress != null;
     errors.report(error);
   } finally {
     saving.value = false;

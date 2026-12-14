@@ -43,6 +43,7 @@ import { useToast } from "@/composables/useToast";
 import { useLiveSync } from "@/services/liveSync";
 import { taskAccent } from "@/domain/tasks";
 import { labelChipStyle } from "@/domain/labels";
+import { useSessionStore } from "@/stores/session";
 import type { Board, Changes, Task, User } from "@/types/models";
 
 /** Task details: fields, status, comments and history. Opening it is logged as a view. */
@@ -70,6 +71,7 @@ const { t } = useI18n();
 const { fmt, dueLabel } = useDates();
 const { confirmAction } = useConfirm();
 const toast = useToast();
+const session = useSessionStore();
 const errors = useApiError();
 
 const request = useRequest();
@@ -179,6 +181,18 @@ function onSaved(saved: Task): void {
   emit("updated", task.value);
   toast.success(t("common.saved"));
 }
+
+/**
+ * Progress is the assignee's own report, like moving the card: editors and
+ * anyone who may move the task set it. The assignee check covers an API that
+ * leaves `can.move` out.
+ */
+const canReportProgress = computed(() => {
+  const t = task.value;
+  if (!t) return false;
+  const me = session.user?.id;
+  return !!(t.can?.update || t.can?.move || (me != null && t.assignees?.some((u) => Number(u.id) === Number(me))));
+});
 
 function onProgress(next: Task): void {
   task.value = merge(next);
@@ -298,7 +312,7 @@ async function archive(): Promise<void> {
         <dd><PriorityChip :priority="task.priority" /></dd>
 
         <dt class="flex items-center gap-2 self-start pt-1 text-muted"><PtIcon :icon="BadgePercentIcon" :size="17" />{{ $t("tasks.progress") }}</dt>
-        <dd><TaskProgress :task="task" :editable="!!task.can?.update" @updated="onProgress" /></dd>
+        <dd><TaskProgress :task="task" :editable="canReportProgress" @updated="onProgress" /></dd>
 
         <dt class="flex items-center gap-2 text-muted"><PtIcon :icon="Clock01Icon" :size="17" />{{ $t("tasks.start") }}</dt>
         <dd class="font-semibold">{{ task.start_at ? fmt.dateTime(task.start_at) : "—" }}</dd>
