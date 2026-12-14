@@ -714,6 +714,7 @@
   },
   "entities": {
     "title": "Entities",
+    "showAll": "Show all {n} entities",
     "subtitle": "Companies, branches or departments. Their managers and users only see and hear about their own projects.",
     "new": "New entity",
     "edit": "Edit entity",

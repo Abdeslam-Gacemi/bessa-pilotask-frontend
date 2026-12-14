@@ -28,6 +28,7 @@ import FlagIcon from "@/components/Brand/FlagIcon.vue";
 import InstallAppCard from "@/components/Settings/InstallAppCard.vue";
 import AndroidAppCard from "@/components/Settings/AndroidAppCard.vue";
 import PtAvatar from "@/components/ui/PtAvatar.vue";
+import EntityChips from "@/components/Entity/EntityChips.vue";
 import PtIcon from "@/components/ui/PtIcon.vue";
 import PtSegmented from "@/components/ui/PtSegmented.vue";
 import { useConfirm } from "@/composables/useConfirm";
@@ -105,7 +106,7 @@ async function signOut(): Promise<void> {
   <div class="mx-auto flex w-full max-w-2xl flex-col gap-6">
     <h1 v-stagger="0" class="text-3xl font-bold">{{ $t("settings.title") }}</h1>
 
-    <div v-if="session.user" v-stagger="1" class="relative overflow-hidden rounded-(--radius-sheet) bg-ink p-5 text-on-ink shadow-float">
+    <div v-if="session.user" v-stagger="1" class="relative overflow-clip rounded-(--radius-sheet) bg-ink p-5 text-on-ink shadow-float">
       <div class="pointer-events-none absolute -end-12 -top-16 size-48 rounded-full bg-sky/30 blur-3xl" />
       <div class="relative flex items-center gap-4">
         <PtAvatar :name="session.user.name" :src="session.user.avatar_url" :size="60" />
@@ -113,13 +114,7 @@ async function signOut(): Promise<void> {
           <p class="truncate text-lg font-bold">{{ session.user.name }}</p>
           <p class="truncate text-sm opacity-70">{{ session.user.email }}</p>
           <span class="mt-1.5 inline-block rounded-full bg-white/12 px-2.5 py-0.5 text-[11px] font-bold">{{ $t(`users.roles.${session.user.role}`) }}</span>
-          <span
-            v-for="entity in session.user.entities ?? []"
-            :key="entity.id"
-            class="ms-1.5 mt-1.5 inline-block rounded-full bg-white/12 px-2.5 py-0.5 text-[11px] font-bold"
-          >
-            {{ entity.name }}
-          </span>
+          <EntityChips v-if="session.user.entities?.length" :entities="session.user.entities" :max="3" on-ink class="ms-1.5 mt-1.5 align-top" />
         </div>
       </div>
     </div>

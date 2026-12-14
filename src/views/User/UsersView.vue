@@ -13,7 +13,7 @@ import PtEmpty from "@/components/ui/PtEmpty.vue";
 import PtSkeleton from "@/components/ui/PtSkeleton.vue";
 import PtSwitch from "@/components/ui/PtSwitch.vue";
 import PtPasswordInput from "@/components/ui/PtPasswordInput.vue";
-import EntityBadge from "@/components/Entity/EntityBadge.vue";
+import EntityChips from "@/components/Entity/EntityChips.vue";
 import FilterChips from "@/components/Filter/FilterChips.vue";
 import { Alert02Icon } from "@hugeicons/core-free-icons";
 import { useEntitiesStore } from "@/stores/entities";
@@ -217,13 +217,9 @@ onMounted(() => {
             <span v-if="!user.is_active" class="rounded-full bg-danger-soft px-2 py-0.5 text-[11px] text-danger">{{ $t("users.inactive") }}</span>
           </p>
           <p class="truncate text-xs text-muted">{{ user.email }}<template v-if="user.job_title"> · {{ user.job_title }}</template></p>
-          <span v-if="canManagePeople && user.entities?.length" class="mt-1 flex flex-wrap gap-1 sm:hidden">
-            <EntityBadge v-for="entity in user.entities" :key="entity.id" :entity="entity" />
-          </span>
+          <EntityChips v-if="canManagePeople && user.entities?.length" :entities="user.entities" :max="1" nowrap class="mt-1 max-w-full sm:hidden" />
         </div>
-        <span v-if="canManagePeople && user.entities?.length" class="flex max-w-56 flex-wrap justify-end gap-1 max-sm:hidden">
-          <EntityBadge v-for="entity in user.entities" :key="entity.id" :entity="entity" />
-        </span>
+        <EntityChips v-if="canManagePeople && user.entities?.length" :entities="user.entities" :max="1" nowrap align="end" class="max-w-64 max-sm:hidden" />
         <span v-else-if="showEntities" class="rounded-full bg-surface-3 px-2.5 py-1 text-[11px] font-bold text-muted max-sm:hidden">{{ $t("entities.allShort") }}</span>
         <span class="rounded-full px-2.5 py-1 text-xs font-bold max-sm:hidden" :class="user.role === 'user' ? 'bg-surface-3 text-muted' : 'bg-ink text-on-ink'">
           {{ $t(`users.roles.${user.role}`) }}

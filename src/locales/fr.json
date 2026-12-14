@@ -714,6 +714,7 @@
   },
   "entities": {
     "title": "Entités",
+    "showAll": "Voir les {n} entités",
     "subtitle": "Sociétés, agences ou directions. Leurs managers et utilisateurs ne voient et ne sont notifiés que de leurs propres projets.",
     "new": "Nouvelle entité",
     "edit": "Modifier l'entité",
