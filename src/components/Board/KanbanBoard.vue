@@ -7,6 +7,7 @@ import { useLocalStorage } from "@vueuse/core";
 import PtIcon from "@/components/ui/PtIcon.vue";
 import TaskCard from "@/components/Task/TaskCard.vue";
 import { haptics } from "@/services/haptics";
+import { useFillHeight } from "@/composables/useFillHeight";
 import type { Status, Task } from "@/types/models";
 
 /**
@@ -54,6 +55,9 @@ function dropped(statusId: number, event: DraggableEvent<Task>): void {
 // pointer's speed, time-based so it feels the same at 60 and 120 Hz. Only the
 // spring smooths (no CSS transition on top), which keeps it fluid, not wobbly.
 const container = ref<HTMLElement | null>(null);
+// The strip reaches the bottom of the screen, so its empty background (to grab
+// and slide the columns) is everywhere below and between the columns.
+const fillHeight = useFillHeight(container);
 let rafId = 0;
 let dragging = false;
 let pointerX = 0;
@@ -222,6 +226,7 @@ onUnmounted(() => {
     ref="container"
     class="pt-scroll-x pt-kanban-strip -mx-4 items-start gap-4 px-4 pb-4 select-none md:-mx-8 md:snap-none md:px-8"
     :class="panning && 'cursor-grabbing'"
+    :style="{ minHeight: fillHeight }"
     @pointerdown.capture="onPress"
     @pointerdown="onPanStart"
   >
