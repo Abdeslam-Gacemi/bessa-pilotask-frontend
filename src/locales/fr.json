@@ -255,6 +255,11 @@
   "tasks": {
     "new": "Nouvelle tâche",
     "edit": "Modifier la tâche",
+    "discard": {
+      "title": "Abandonner les modifications ?",
+      "message": "Vos modifications non enregistrées seront perdues.",
+      "confirm": "Abandonner"
+    },
     "title": "Titre",
     "titlePlaceholder": "Que faut-il faire ?",
     "description": "Description",

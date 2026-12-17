@@ -15,18 +15,34 @@ import { writesPending } from "@/services/pendingWrites";
  * or while any create / update / delete request is in flight; closing it
  * from code (after a successful save) still works.
  */
-const props = withDefaults(defineProps<{ title?: string; side?: "center" | "end"; width?: string; busy?: boolean }>(), {
-  side: "center",
-  width: "34rem",
-});
+const props = withDefaults(
+  defineProps<{
+    title?: string;
+    side?: "center" | "end";
+    width?: string;
+    busy?: boolean;
+    /**
+     * Optional gate for user-initiated dismissal (backdrop, ×, Escape, pull-down,
+     * Back). Return false to keep the sheet open — e.g. ask to discard unsaved
+     * changes first. Closing from code (setting the model) is never gated.
+     */
+    guard?: () => boolean | Promise<boolean>;
+  }>(),
+  {
+    side: "center",
+    width: "34rem",
+  },
+);
 const open = defineModel<boolean>({ required: true });
 const emit = defineEmits<{ closed: [] }>();
 
 const panel = ref<HTMLElement | null>(null);
 const locked = computed(() => props.busy || writesPending.value);
 
-function dismiss(): void {
-  if (!locked.value) open.value = false;
+async function dismiss(): Promise<void> {
+  if (locked.value) return;
+  if (props.guard && !(await props.guard())) return;
+  open.value = false;
 }
 
 // Pull-down to close on phones: drag the handle or header; past 110px (or a quick flick) closes.
@@ -54,7 +70,8 @@ function onPullEnd(): void {
   if (pull.value > 110 || speed > 0.6) dismiss();
   pull.value = 0;
 }
-const { zIndex, isTop } = useOverlay(open);
+// Back (Android button / browser Back) closes through the same guard as the backdrop.
+const { zIndex, isTop } = useOverlay(open, dismiss);
 const scrollLocked = useScrollLock(typeof document !== "undefined" ? document.body : null);
 
 watch(open, (value) => {

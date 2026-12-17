@@ -255,6 +255,11 @@
   "tasks": {
     "new": "New task",
     "edit": "Edit task",
+    "discard": {
+      "title": "Discard changes?",
+      "message": "Your unsaved changes will be lost.",
+      "confirm": "Discard"
+    },
     "title": "Title",
     "titlePlaceholder": "What needs doing?",
     "description": "Description",

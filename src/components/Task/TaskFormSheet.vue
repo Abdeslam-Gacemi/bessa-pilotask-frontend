@@ -32,7 +32,7 @@ const emit = defineEmits<{ saved: [task: Task] }>();
 const { t } = useI18n();
 const { toInput, fromInput } = useDates();
 const errors = useApiError();
-const { confirmAction } = useConfirm();
+const { confirm, confirmAction } = useConfirm();
 const projects = useProjectsStore();
 const session = useSessionStore();
 const { busy, run: lockRun, scrollToFirstError } = useFormLock();
@@ -53,6 +53,36 @@ const statuses = ref<Status[]>([]);
 const fieldErrors = ref<Record<string, string>>({});
 
 const editing = computed(() => Boolean(props.task));
+
+// What the form is reset to when it opens; closing while it differs means there
+// is unsaved progress to protect. Board and status are structural (auto-managed),
+// so they are left out to avoid false "unsaved" prompts.
+const isDirty = computed(() => {
+  const task = props.task;
+  const ids = (list: { id: number }[]) => list.map((x) => x.id).sort().join(",");
+  return (
+    form.title !== (task?.title ?? "") ||
+    form.description !== (task?.description ?? "") ||
+    form.priority !== (task?.priority ?? "medium") ||
+    form.color !== (task?.color ?? null) ||
+    form.start_at !== toInput(task?.start_at ?? null) ||
+    form.due_at !== toInput(task?.due_at ?? props.defaultDue ?? null) ||
+    ids(form.assignees) !== ids(task?.assignees ?? []) ||
+    [...form.label_ids].sort().join(",") !== (task?.labels ?? []).map((l) => l.id).sort().join(",")
+  );
+});
+
+/** Gate for backdrop / Escape / pull-down / Back: confirm before losing unsaved input. */
+async function guardClose(): Promise<boolean> {
+  if (busy.value || !isDirty.value) return true;
+  return confirm({
+    title: t("tasks.discard.title"),
+    message: t("tasks.discard.message"),
+    confirmLabel: t("tasks.discard.confirm"),
+    tone: "warning",
+  });
+}
+
 const boardChoices = computed(() => projects.boards());
 const projectId = computed(() => boardChoices.value.find((b) => b.id === boardId.value)?.project_id ?? props.board?.project_id);
 
@@ -126,7 +156,7 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <PtSheet v-model="open" :title="editing ? $t('tasks.edit') : $t('tasks.new')" width="44rem">
+  <PtSheet v-model="open" :title="editing ? $t('tasks.edit') : $t('tasks.new')" width="44rem" :guard="guardClose">
     <form class="flex flex-col gap-5 pt-2" :class="busy && 'pointer-events-none opacity-60'" @submit.prevent="submit">
       <PtField :error="fieldErrors.title">
         <input
